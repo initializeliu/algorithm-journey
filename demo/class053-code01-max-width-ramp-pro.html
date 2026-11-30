@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最大宽度坡 · 单调栈完整教学演示（Pro）</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#151f33; --panel2:#0f1829; --border:#2a3b58;
+    --text:#e2e8f0; --muted:#94a3b8; --dim:#64748b;
+    --blue:#38bdf8; --blueDeep:#2563eb; --orange:#fb923c; --green:#4ade80;
+    --purple:#a78bfa; --red:#f87171;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(900px 420px at 12% -8%, rgba(56,189,248,.10), transparent 60%),
+      radial-gradient(800px 420px at 95% 0%, rgba(167,139,250,.08), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+    padding:18px 22px 40px; min-height:100vh;
+  }
+  header{ display:flex; align-items:center; gap:18px; margin-bottom:16px; flex-wrap:wrap;}
+  h1{ font-size:21px; letter-spacing:.5px;}
+  h1 .sub{ font-size:12.5px; color:var(--muted); font-weight:normal; display:block; margin-top:2px;}
+  .tabs{ display:flex; gap:6px; margin-left:auto; flex-wrap:wrap;}
+  .tab{ background:#1a2740; border:1px solid var(--border); color:var(--muted); padding:8px 16px; border-radius:10px; font-size:13.5px; cursor:pointer; transition:all .18s;}
+  .tab:hover{ color:var(--text); border-color:#3d5580;}
+  .tab.on{ background:linear-gradient(180deg,#1d4ed8,#1e40af); border-color:#3b82f6; color:#fff; font-weight:600; box-shadow:0 4px 14px rgba(37,99,235,.35);}
+
+  .panel{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:12px 14px; box-shadow:0 6px 24px rgba(2,8,20,.35);}
+  .panel h3{ font-size:12.5px; color:var(--muted); font-weight:700; margin-bottom:8px; letter-spacing:1px;}
+
+  /* ============ 通用柱状图 ============ */
+  .array-wrap{ position:relative; padding:34px 14px 2px;}
+  .bars{ display:flex; align-items:flex-end; gap:10px; justify-content:center; height:242px;}
+  .bar-cell{ width:54px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%;}
+  .bar-val{ font-size:15px; font-weight:700; margin-bottom:4px;}
+  .bar{ width:100%; border-radius:8px 8px 3px 3px; background:linear-gradient(180deg,#475569,#334155); border:1.5px solid #64748b; position:relative; transition:background .3s,border-color .3s,box-shadow .3s;}
+  .bar.in-stack{ background:linear-gradient(180deg,#3b82f6,#1d4ed8); border-color:#60a5fa;}
+  .bar.cur{ animation:curPulse 1.1s ease-in-out infinite;}
+  @keyframes curPulse{
+    0%,100%{ box-shadow:0 0 0 3px var(--orange),0 0 10px rgba(251,146,60,.35);}
+    50%{ box-shadow:0 0 0 4px var(--orange),0 0 24px rgba(251,146,60,.9);}
+  }
+  .bar.popped{ background:linear-gradient(180deg,#22c55e,#15803d); border-color:#4ade80;}
+  .bar.pair-end::after{ content:"✓"; position:absolute; top:-24px; left:50%; transform:translateX(-50%); color:var(--green); font-weight:700;}
+  .bar-idx{ margin-top:6px; font-size:12px; color:var(--dim);}
+  .bars.clickable .bar-cell{ cursor:pointer;}
+  .bars.clickable .bar-cell:hover .bar{ box-shadow:0 0 0 2.5px var(--purple);}
+  svg.overlay{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible;}
+  svg.overlay text{ user-select:none;}
+
+  .legend{ display:flex; gap:14px; flex-wrap:wrap; font-size:12px; color:var(--muted); padding:6px 16px 0;}
+  .legend i{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px;}
+  .l-blue{ background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1px solid #60a5fa;}
+  .l-orange{ background:transparent; border:2.5px solid var(--orange);}
+  .l-green{ background:linear-gradient(180deg,#22c55e,#15803d); border:1px solid #4ade80;}
+
+  .phase-badge{ align-self:flex-start; font-size:12px; padding:4px 12px; border-radius:999px; font-weight:700; border:1px solid;}
+  .phase-1{ color:var(--blue);  border-color:var(--blue);   background:rgba(56,189,248,.08);}
+  .phase-2{ color:var(--purple);border-color:var(--purple); background:rgba(167,139,250,.08);}
+  .phase-0{ color:var(--green); border-color:var(--green);  background:rgba(74,222,128,.10);}
+
+  .stage-head{ display:flex; align-items:center; gap:12px; margin-bottom:4px; flex-wrap:wrap;}
+
+  /* ============ 视图1 布局 ============ */
+  #view1 .toolbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;}
+  #view1 .toolbar select, #view1 .toolbar input{
+    background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font-size:13px;
+  }
+  #view1 .toolbar input{ width:170px;}
+  .chip{ font-size:12.5px; color:var(--muted); background:var(--panel2); border:1px solid var(--border); padding:6px 12px; border-radius:999px;}
+  .chip b{ color:var(--blue); font-family:Consolas,monospace; font-size:14px; margin-left:4px;}
+  .chip.c2 b{ color:var(--green);} .chip.c3 b{ color:var(--orange);}
+
+  .layout1{ display:grid; grid-template-columns:minmax(430px,1fr) 300px; gap:12px; align-items:stretch;}
+  .side1{ display:flex; flex-direction:column; gap:12px;}
+  .stack-box{ display:flex; flex-direction:column-reverse; gap:6px; min-height:120px; padding:8px; background:var(--panel2); border-radius:10px; border:1px dashed #3b5075;}
+  .stk-cell{ background:#1c2a44; border:1px solid #3f5578; border-radius:9px; padding:5px 10px; font-size:13px; display:flex; align-items:center; gap:8px;}
+  .stk-cell b{ margin-left:auto; font-size:15px; color:var(--blue);}
+  .stk-cell.top{ border-color:var(--blue); box-shadow:0 0 12px rgba(56,189,248,.22);}
+  .stk-cell.new{ animation:stkIn .35s ease;}
+  @keyframes stkIn{ from{ transform:translateY(-14px) scale(.72); opacity:0;}}
+  .stk-tag{ font-size:11px; color:var(--blue); border:1px solid var(--blue); border-radius:999px; padding:0 8px;}
+  .stk-empty{ color:var(--dim); font-size:13px; align-self:center; margin:auto;}
+  .stack-cap{ font-size:11px; color:var(--dim); text-align:right; margin-top:6px;}
+
+  .ans-panel{ display:flex; align-items:center; gap:14px; background:var(--panel2); border-radius:10px; border:1px solid #2c3f63; padding:10px 14px;}
+  .ans-num{ font-size:42px; font-weight:800; color:var(--green); line-height:1;}
+  .ans-num.bump{ animation:bump .65s ease;}
+  @keyframes bump{ 0%{transform:scale(1)} 30%{transform:scale(1.35); text-shadow:0 0 26px rgba(74,222,128,.9);} 100%{transform:scale(1)}}
+  .ans-side{ font-size:12px; color:var(--muted); line-height:1.7;}
+  .ans-side b{ color:var(--text);}
+
+  .code-panel pre{ font-family:Consolas,"Courier New",monospace; font-size:12.5px; line-height:1.8; overflow-x:auto;}
+  .cl{ padding:0 8px; border-left:3px solid transparent; border-radius:4px; white-space:pre; color:#c3cfdf;}
+  .cl.on{ background:rgba(56,189,248,.14); border-left-color:var(--blue); color:#eef4fb;}
+  .cl .cm{ color:#71839b;}
+
+  .desc-bar{ margin-top:12px; font-size:14px; line-height:1.9; min-height:56px; padding:12px 16px;}
+  .desc-bar code{ background:#1c2a44; border:1px solid #34486b; border-radius:5px; padding:1px 6px; font-family:Consolas,monospace; font-size:12.5px; color:#a5d8ff;}
+  .ok{ color:var(--green); font-weight:700;} .bad{ color:var(--red); font-weight:700;}
+
+  .controls{ margin-top:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  button{ background:#25334d; color:var(--text); border:1px solid #3b4f6b; padding:8px 15px; border-radius:9px; font-size:13px; cursor:pointer; transition:all .15s;}
+  button:hover{ background:#31456a; border-color:#4d678c;}
+  button:disabled{ opacity:.35; cursor:not-allowed;}
+  button.primary{ background:var(--blueDeep); border-color:#3b82f6; font-weight:600;}
+  button.primary:hover{ background:#2f66e0;}
+  .step-ind{ font-size:13px; color:var(--muted); margin-left:2px; min-width:100px; font-family:Consolas,monospace;}
+  .speed select, .custom-arr input{ background:var(--panel2); color:var(--text); border:1px solid #3b4f6b; border-radius:7px; padding:7px 8px; font-size:13px;}
+  .speed{ font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px;}
+  .custom-arr{ font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; margin-left:auto;}
+  .custom-arr input{ width:160px;}
+
+  .timeline{ margin-top:10px; display:flex; align-items:center; gap:12px;}
+  .timeline input[type=range]{ flex:1; accent-color:var(--blue); height:22px; cursor:pointer;}
+  .tl-cap{ font-size:12px; color:var(--dim); white-space:nowrap;}
+
+  .log-panel{ margin-top:12px; max-height:200px; overflow-y:auto;}
+  .log-panel ol{ list-style:none;}
+  .log-panel li{ font-size:12.5px; padding:4px 12px; border-left:3px solid transparent; color:var(--muted); border-radius:0 6px 6px 0; line-height:1.65; cursor:pointer; transition:background .15s;}
+  .log-panel li:hover{ background:rgba(56,189,248,.07);}
+  .log-panel li .no{ display:inline-block; width:46px; color:#5c7391; font-family:Consolas,monospace;}
+  .log-panel li.on{ background:rgba(56,189,248,.12); border-left-color:var(--blue); color:var(--text);}
+
+  /* ============ 视图2 ============ */
+  #view2 .toolbar{ display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:12px;}
+  .arr-note{ font-size:12.5px; color:var(--muted); margin-left:auto; font-family:Consolas,monospace;}
+  .layout2{ display:grid; grid-template-columns:minmax(430px,1fr) 330px; gap:12px; align-items:stretch;}
+  .score2{ display:flex; flex-direction:column; gap:10px;}
+  .score-card{ background:var(--panel2); border:1px solid var(--border); border-radius:11px; padding:11px 14px; display:flex; align-items:center; gap:12px;}
+  .score-card .big{ font-size:30px; font-weight:800; font-family:Consolas,monospace; min-width:74px; text-align:center;}
+  .score-card.b1 .big{ color:var(--red);} .score-card.b2 .big{ color:var(--green);}
+  .score-card .lab{ font-size:12.5px; color:var(--muted); line-height:1.6;}
+  .score-card .lab b{ color:var(--text);}
+  .chart-box{ background:var(--panel2); border:1px solid var(--border); border-radius:11px; padding:10px;}
+  .chart-box svg{ width:100%; display:block;}
+  .chart-cap{ font-size:11.5px; color:var(--dim); margin-top:6px; line-height:1.6;}
+  .status-line{ margin-top:12px; font-size:14px; line-height:1.9; min-height:56px; padding:12px 16px;}
+  .fuzz-row{ display:flex; align-items:center; gap:10px; margin-top:10px;}
+  .fuzz-out{ font-size:12.5px; color:var(--muted); line-height:1.6;}
+
+  /* ============ 视图3 ============ */
+  .cards{ display:grid; grid-template-columns:repeat(3,1fr); gap:12px; margin-bottom:12px;}
+  @media (max-width:1080px){ .cards{ grid-template-columns:1fr;} .layout1,.layout2{grid-template-columns:1fr;} }
+  .card{ background:var(--panel2); border:1px solid var(--border); border-radius:13px; padding:13px 15px;}
+  .card h4{ font-size:14px; margin-bottom:6px; color:var(--text);}
+  .card h4 .n{ display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; border-radius:50%; background:var(--blueDeep); color:#fff; font-size:12px; margin-right:8px;}
+  .card p{ font-size:12.5px; color:var(--muted); line-height:1.85;}
+  .card p b{ color:var(--text);}
+  .mb{ fill:#3d4c63;} .mb.cand{ fill:url(#gblue);} .mb.dom{ fill:#7f4040;}
+  .ma{ fill:none; stroke-width:2;}
+  .ma.good{ stroke:var(--green);} .ma.dim{ stroke:#64748b; stroke-dasharray:5 4;}
+  .mt{ fill:#94a3b8; font-size:10px; font-family:Consolas,monospace;}
+  .mt.mv{ fill:#e2e8f0; font-weight:700;} .mt.good{ fill:var(--green);} .mt.dim{ fill:#64748b;}
+  .layout3{ display:grid; grid-template-columns:minmax(430px,1fr) 330px; gap:12px;}
+  .insight{ font-size:14px; line-height:2; padding:6px 2px;}
+  .hint{ font-size:12.5px; color:var(--dim); margin-top:8px;}
+
+  footer{ margin-top:20px; font-size:12px; color:#546480; text-align:center; line-height:1.9;}
+  ::-webkit-scrollbar{ width:9px; height:9px;}
+  ::-webkit-scrollbar-thumb{ background:#2a3b58; border-radius:5px;}
+  ::-webkit-scrollbar-track{ background:transparent;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>最大宽度坡 · 完整教学演示
+    <span class="sub">LeetCode 962 · class053 Code01 · 单调栈 · Pro 版</span>
+  </h1>
+  <nav class="tabs">
+    <button class="tab on" data-v="view1">🎬 分步算法演示</button>
+    <button class="tab" data-v="view2">⚖️ 暴力 vs 单调栈</button>
+    <button class="tab" data-v="view3">💡 为什么是对的</button>
+  </nav>
+</header>
+
+<!-- ==================== 视图 1：分步演示 ==================== -->
+<div id="view1">
+  <div class="toolbar panel">
+    <label class="speed" style="margin:0;">示例
+      <select id="presetSel">
+        <option value="-1">— 选择预设数组 —</option>
+        <option value="0">经典：6,0,8,2,1,5（答案 4）</option>
+        <option value="1">相等配对：9,8,1,0,1,8,7（答案 4）</option>
+        <option value="2">严格递减：5,4,3,2,1（答案 0）</option>
+        <option value="3">递增：1,2,3,4,5,6（答案 5）</option>
+        <option value="4">全相等：3,3,3,3（答案 3）</option>
+      </select>
+    </label>
+    <label class="custom-arr" style="margin:0;">自定义
+      <input id="arrInput" value="6,0,8,2,1,5">
+    </label>
+    <button id="btnGen">生成</button>
+    <button id="btnRandom">🎲 随机</button>
+    <span style="flex:1;"></span>
+    <span class="chip">比较<b id="chipCmp">0</b></span>
+    <span class="chip c2">入栈<b id="chipPush">0</b></span>
+    <span class="chip c3">弹出<b id="chipPop">0</b></span>
+  </div>
+
+  <div class="layout1">
+    <section class="panel stage">
+      <div class="stage-head">
+        <div class="phase-badge phase-1" id="phaseBadge">阶段一 · 建栈</div>
+      </div>
+      <div class="array-wrap" id="wrap1">
+        <div class="bars" id="viz1bars"></div>
+        <svg class="overlay" id="svg1"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="l-blue"></i>在栈中（候选左端点）</span>
+        <span><i class="l-orange"></i>当前扫描位置</span>
+        <span><i class="l-green"></i>刚弹出 / 最优对端点</span>
+        <span style="color:#4ade80">━━ 结算出的坡</span>
+        <span style="color:#f87171">╌╌ 被支配 / 无法配对</span>
+      </div>
+    </section>
+
+    <aside class="side1">
+      <div class="panel">
+        <h3>单调栈（存下标 · 值严格递减）</h3>
+        <div class="stack-box" id="stackBox"></div>
+        <div class="stack-cap">上：栈顶（stack[r-1]） · 下：栈底（stack[0]）</div>
+      </div>
+      <div class="ans-panel">
+        <div class="ans-num" id="ansVal">0</div>
+        <div class="ans-side">当前答案 <b>ans</b><br><span id="pairNote">暂无配对</span></div>
+      </div>
+      <div class="panel code-panel" style="flex:1;">
+        <h3>算法代码（高亮 = 当前执行行）</h3>
+        <pre id="codeEl"></pre>
+      </div>
+    </aside>
+  </div>
+
+  <div class="panel desc-bar" id="descEl"></div>
+
+  <div class="controls panel">
+    <button id="btnReset">⏮ 重置</button>
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnPlay" class="primary">▶ 播放</button>
+    <button id="btnNext">下一步 ▶</button>
+    <button id="btnEnd">⏭ 到结尾</button>
+    <span class="step-ind" id="stepInd"></span>
+    <label class="speed">速度
+      <select id="speedSel">
+        <option value="0.5">0.5x（慢）</option>
+        <option value="0.8">0.8x</option>
+        <option value="1" selected>1x</option>
+        <option value="1.6">1.6x</option>
+        <option value="2.5">2.5x（快）</option>
+      </select>
+    </label>
+  </div>
+  <div class="timeline">
+    <span class="tl-cap">时间轴</span>
+    <input type="range" id="tl" min="0" max="1" value="0">
+    <span class="tl-cap" id="tlCap"></span>
+  </div>
+
+  <div class="panel log-panel">
+    <h3>执行日志（点击任意行可直接跳转）</h3>
+    <ol id="logEl"></ol>
+  </div>
+</div>
+
+<!-- ==================== 视图 2：暴力 vs 单调栈 ==================== -->
+<div id="view2" hidden>
+  <div class="toolbar panel">
+    <button id="btnBrute" class="primary">▶ 演示暴力枚举 O(n²)</button>
+    <button id="btnStack" class="primary">⚡ 快进单调栈 O(n)</button>
+    <button id="btnSkip2">⏩ 跳到结果</button>
+    <button id="btnReset2">↺ 重置</button>
+    <span class="arr-note" id="arrNote2"></span>
+  </div>
+
+  <div class="layout2">
+    <section class="panel stage">
+      <div class="stage-head">
+        <div class="phase-badge phase-2" id="phaseBadge2">待运行</div>
+      </div>
+      <div class="array-wrap" id="wrap2">
+        <div class="bars" id="viz2bars"></div>
+        <svg class="overlay" id="svg2"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="l-orange"></i>正在检查的一对 (i, j)</span>
+        <span><i class="l-green"></i>当前最优对端点</span>
+        <span style="color:#4ade80">━━ 有效坡</span>
+        <span style="color:#f87171">╌╌ 无效配对</span>
+      </div>
+    </section>
+
+    <aside class="score2">
+      <div class="score-card b1">
+        <div class="big" id="cntBrute">—</div>
+        <div class="lab"><b>暴力法检查次数</b><br>枚举全部 (i, j) 对：n(n−1)/2 = <span id="cntBruteFormula"></span></div>
+      </div>
+      <div class="score-card b2">
+        <div class="big" id="cntStack">—</div>
+        <div class="lab"><b>单调栈总操作数</b><br>比较 + 入栈 + 弹出（实测）<br>每个下标 ≤ 1 次入栈、≤ 1 次出栈</div>
+      </div>
+      <div class="score-card">
+        <div class="big" style="color:var(--blue); font-size:24px;" id="cntBest2">0</div>
+        <div class="lab"><b>当前最大宽度（两者应始终相等）</b></div>
+      </div>
+      <div class="chart-box">
+        <h3 style="font-size:12px;color:var(--muted);margin-bottom:4px;">操作次数随 n 的增长</h3>
+        <div id="chartBox"></div>
+        <div class="chart-cap">红线：暴力 n(n−1)/2 · 蓝线：单调栈 ≈ 3n · 圆点：当前数组实测值</div>
+      </div>
+      <div class="fuzz-row">
+        <button id="fuzzBtn">🧪 对拍验证 500 组随机数据</button>
+      </div>
+      <div class="fuzz-out" id="fuzzOut">点击按钮：用暴力法与单调栈互相验证正确性。</div>
+    </aside>
+  </div>
+
+  <div class="panel status-line" id="statusLine2">选择上方按钮开始演示。暴力法把所有数对都检查一遍；单调栈只保留必要的候选，用线性代价得到相同答案。</div>
+</div>
+
+<!-- ==================== 视图 3：正确性 ==================== -->
+<div id="view3" hidden>
+  <div class="cards">
+    <div class="card">
+      <h4><span class="n">1</span>引理一 · 支配性（建栈正确）</h4>
+      <div id="mini1"></div>
+      <p>若 <b>i₁ &lt; i₂</b> 且 <b>A[i₁] ≤ A[i₂]</b>，则 i₂ 永远无用：能与 i₂ 配对的 j 必能与 i₁ 配对，且 <b>j−i₁ &gt; j−i₂</b>。所以栈里只需保留「严格前缀最小值」。</p>
+    </div>
+    <div class="card">
+      <h4><span class="n">2</span>引理二 · 弹出安全（结算正确）</h4>
+      <div id="mini2"></div>
+      <p>j 从右往左扫，弹出的下标 i 对更左的 j′ 不可能更优：宽度 <b>j′−i &lt; j−i</b>，条件还更苛刻。所以「见到就结算、结算即丢弃」不丢失答案。</p>
+    </div>
+    <div class="card">
+      <h4><span class="n">3</span>复杂度 · 均摊 O(n)</h4>
+      <div id="mini3"></div>
+      <p>每个下标<b>至多入栈一次、出栈一次</b>：总入栈 ≤ n，总弹出 ≤ 总入栈，加上两次线性扫描，总代价 <b>O(n)</b>；额外空间 O(n)。</p>
+    </div>
+  </div>
+
+  <div class="layout3">
+    <section class="panel stage">
+      <div class="stage-head">
+        <div class="phase-badge phase-1">交互 · 点击柱子查看它的“角色”</div>
+      </div>
+      <div class="array-wrap" id="wrap3">
+        <div class="bars clickable" id="viz3bars"></div>
+        <svg class="overlay" id="svg3"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="l-blue"></i>候选左端点（严格前缀最小值）</span>
+        <span><i class="l-orange"></i>你选中的下标</span>
+        <span style="color:#f87171">╌╌ 支配关系（谁淘汰了它）</span>
+      </div>
+    </section>
+    <aside class="panel">
+      <h3>解读</h3>
+      <div class="insight" id="insightText"></div>
+      <div class="hint">提示：换成「全相等 / 递增 / 递减」等预设数组再点一点，观察哪些下标能入栈、谁被谁支配。</div>
+    </aside>
+  </div>
+</div>
+
+<footer>
+  最大宽度坡（LeetCode 962）· 单调栈：建栈 O(n) + 结算 O(n)，均摊总代价 O(n) · 空间 O(n)<br>
+  快捷键（演示页）：← 上一步 · → 下一步 · 空格 播放/暂停
+</footer>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const SVGNS = 'http://www.w3.org/2000/svg';
+
+/* ================= 全局数组与算法 ================= */
+let arr = [6,0,8,2,1,5];
+
+const PRESETS = [
+  [6,0,8,2,1,5],
+  [9,8,1,0,1,8,7],
+  [5,4,3,2,1],
+  [1,2,3,4,5,6],
+  [3,3,3,3],
+];
+
+function bruteSol(a){
+  let b = 0;
+  for(let i = 0; i < a.length; i++)
+    for(let j = i + 1; j < a.length; j++)
+      if(a[i] <= a[j]) b = Math.max(b, j - i);
+  return b;
+}
+function stackSol(a){
+  const st = [0]; let ans = 0;
+  for(let i = 1; i < a.length; i++)
+    if(a[st[st.length-1]] > a[i]) st.push(i);
+  for(let j = a.length - 1; j >= 0; j--)
+    while(st.length && a[st[st.length-1]] <= a[j])
+      ans = Math.max(ans, j - st.pop());
+  return ans;
+}
+
+const CODE = [
+  'r = 1;                  <span class="cm">// 0位置先入栈</span>',
+  'for (int i = 1; i &lt; n; i++) {',
+  '    if (arr[stack[r-1]] &gt; arr[i])',
+  '        stack[r++] = i; <span class="cm">// 严格更小才入栈</span>',
+  '}',
+  'int ans = 0;',
+  'for (int j = n-1; j &gt;= 0; j--) {',
+  '    while (r &gt; 0 &amp;&amp; arr[stack[r-1]] &lt;= arr[j]) {',
+  '        ans = max(ans, j - stack[--r]); <span class="cm">// 结算</span>',
+  '    }',
+  '}',
+  'return ans;'
+];
+
+/* ================= 单调栈步骤生成 ================= */
+function genSteps(a){
+  const n = a.length, st = [], out = [];
+  let ans = 0, pairs = [], bestPair = null;
+  let cmp = 0, pushc = 0, popc = 0;
+  const snap = o => out.push(Object.assign({
+    phase:1, event:'init', line:1, cur:-1, stack:st.slice(), ans,
+    pair:null, pairs:pairs.slice(), bestPair, popped:null, improved:false,
+    dominator:null, failInfo:null, desc:'', cmp, pushc, popc
+  }, o));
+
+  st.push(0); pushc = 1;
+  snap({phase:1, event:'init', line:1, cur:0,
+    desc:`<b>初始化</b>：<code>r = 1</code>，相当于下标 0 先入栈。栈里存<b>下标</b>，对应值保持<b>严格递减</b>——它们是“最优左端点”的全部候选。`});
+
+  for(let i = 1; i < n; i++){
+    const t = st[st.length-1]; cmp++;
+    if(a[t] > a[i]){
+      st.push(i); pushc++;
+      snap({phase:1, event:'push', line:4, cur:i,
+        desc:`<b>i=${i}</b>：<code>arr[${i}]=${a[i]}</code> &lt; 栈顶 <code>arr[${t}]=${a[t]}</code> → <span class="ok">入栈</span>。它是严格前缀最小值：前面没有任何位置比它更适合当左端点。`});
+    }else{
+      snap({phase:1, event:'skip', line:3, cur:i, dominator:{i, t},
+        desc:`<b>i=${i}</b>：<code>arr[${i}]=${a[i]}</code> ≥ 栈顶 <code>arr[${t}]=${a[t]}</code> → <span class="bad">跳过</span>。下标 ${t} 更靠左且值不更大：任何能与 ${i} 配对的 j 都能与 ${t} 配对、且更宽——<b>${i} 被 ${t} 支配</b>，永远无需考虑（相等也不入栈，保留更早的）。`});
+    }
+  }
+  snap({phase:2, event:'phase2start', line:7,
+    desc:`<b>建栈完成</b>：共 ${st.length} 个候选（栈内值 ${st.map(x=>a[x]).join(' &gt; ')} 严格递减）。第二阶段：<b>j 从最右往左</b>扫，栈顶值 ≤ arr[j] 就弹出结算。`});
+
+  for(let j = n - 1; j >= 0; j--){
+    if(st.length === 0){
+      snap({phase:2, event:'empty', line:8, cur:j,
+        desc:`<b>j=${j}</b>：栈已空，候选全部结算完毕，继续左移。`});
+      continue;
+    }
+    while(st.length > 0){
+      const t = st[st.length-1]; cmp++;
+      if(a[t] <= a[j]){
+        st.pop(); popc++;
+        const w = j - t, improved = w > ans;
+        if(improved){ ans = w; bestPair = {i:t, j, w}; }
+        pairs.push({i:t, j, w});
+        snap({phase:2, event:'pop', line:9, cur:j, popped:t, pair:{i:t, j, w}, improved,
+          desc:`<b>j=${j}</b>：栈顶 <code>arr[${t}]=${a[t]}</code> ≤ <code>arr[${j}]=${a[j]}</code> → <span class="ok">弹出下标 ${t}</span>，结算坡 (${t}, ${j})，宽度 ${j}−${t} = <b>${w}</b>${improved ? `，<span class="ok">ans 更新为 ${ans}</span>！` : `（≤ 当前 ans=${ans}，不更新）`}。弹出即可丢弃：更左的 j 只会更差（引理二）。`});
+      }else{
+        snap({phase:2, event:'fail', line:8, cur:j, failInfo:{t, j},
+          desc:`<b>j=${j}</b>：栈顶 <code>arr[${t}]=${a[t]}</code> &gt; <code>arr[${j}]=${a[j]}</code>，配不成对（需要 A[i] ≤ A[j]），且栈内更深的值更大更配不上，停止弹出，j 左移。`});
+        break;
+      }
+    }
+  }
+  snap({phase:0, event:'done', line:12,
+    desc:`<b>结束</b>：每个下标至多入栈一次、出栈一次，总代价 O(n)。最大宽度坡 <span class="ok">ans = ${ans}</span>${ans > 0 ? `，最优对 (i=${bestPair.i}, j=${bestPair.j})，宽度 ${bestPair.w}` : '（数组递减，不存在坡）'}。`});
+  return out;
+}
+
+/* ================= 暴力步骤生成 ================= */
+function genBruteSteps(a){
+  const n = a.length, out = [];
+  let best = 0, bp = null, cnt = 0;
+  const goods = [];
+  out.push({type:'start', i:-1, j:-1, goods:[], best, bp, cnt:0,
+    desc:`<b>暴力法启动</b>：枚举每一对 (i, j)，i &lt; j，检查 A[i] ≤ A[j]。共需 <b>${n*(n-1)/2}</b> 次检查。`});
+  for(let i = 0; i < n - 1; i++){
+    for(let j = i + 1; j < n; j++){
+      cnt++;
+      const ok = a[i] <= a[j], w = j - i;
+      const improved = ok && w > best;
+      if(improved){ best = w; bp = {i, j, w}; }
+      if(ok) goods.push({i, j, w});
+      out.push({type:'check', i, j, ok, w, improved, best, bp, cnt, goods:goods.slice(),
+        desc:`检查对 (${i}, ${j})：<code>A[${i}]=${a[i]}</code> ${ok ? '≤' : '&gt;'} <code>A[${j}]=${a[j]}</code> ${ok ? `→ <span class="ok">有效坡</span>，宽度 ${w}` : '→ <span class="bad">无效</span>'}${improved ? `，best 更新为 <b>${best}</b>` : ''}。已检查 <b>${cnt}</b> / ${n*(n-1)/2} 对。`});
+    }
+  }
+  out.push({type:'done', i:-1, j:-1, goods:goods.slice(), best, bp, cnt,
+    desc:`<b>暴力结束</b>：共检查 <b>${cnt}</b> 对（n(n−1)/2 ≈ n²/2），最大宽度 = <b>${best}</b>。对比右侧：单调栈用少得多的操作得到同样的答案。`});
+  return out;
+}
+
+/* ================= 柱状图组件 ================= */
+class BarViz{
+  constructor(barsEl, svgEl, onClick){
+    this.bars = barsEl; this.svg = svgEl; this.a = []; this.onClick = onClick || null;
+  }
+  build(a){
+    this.a = a;
+    this.bars.innerHTML = ''; this.svg.innerHTML = '';
+    const maxV = Math.max(...a), minV = Math.min(...a);
+    const span = Math.max(maxV - minV, 1);
+    a.forEach((v, idx) => {
+      const cell = document.createElement('div'); cell.className = 'bar-cell';
+      const val = document.createElement('div'); val.className = 'bar-val'; val.textContent = v;
+      const bar = document.createElement('div'); bar.className = 'bar';
+      bar.style.height = (22 + (v - minV) / span * 162) + 'px';
+      const idxEl = document.createElement('div'); idxEl.className = 'bar-idx'; idxEl.textContent = idx;
+      cell.append(val, bar, idxEl);
+      if(this.onClick) cell.onclick = () => this.onClick(idx);
+      this.bars.append(cell);
+    });
+  }
+  mark(o){
+    o = o || {};
+    const stack = o.stack || [], curs = o.curs || (o.cur != null && o.cur >= 0 ? [o.cur] : []);
+    const ends = o.pairEnds || [];
+    const cells = this.bars.children;
+    for(let idx = 0; idx < cells.length; idx++){
+      const bar = cells[idx].querySelector('.bar');
+      bar.classList.toggle('in-stack', stack.includes(idx));
+      bar.classList.toggle('cur', curs.includes(idx));
+      bar.classList.toggle('popped', idx === o.popped);
+      bar.classList.toggle('pair-end', ends.includes(idx));
+    }
+  }
+  pts(){
+    const wrap = this.svg.parentElement;
+    const wr = wrap.getBoundingClientRect();
+    if(wr.width < 10) return null;
+    this.svg.setAttribute('viewBox', `0 0 ${wr.width} ${wr.height}`);
+    const out = [];
+    for(const c of this.bars.children){
+      const r = c.getBoundingClientRect();
+      out.push({x: r.left - wr.left + r.width / 2, y: r.top - wr.top - 2});
+    }
+    return out;
+  }
+  clearArcs(){ this.svg.innerHTML = ''; }
+  arc(p, style){
+    const P = this.pts(); if(!P) return;
+    const A = P[p.i], B = P[p.j]; if(!A || !B) return;
+    const mx = (A.x + B.x) / 2;
+    const ty = Math.min(A.y, B.y) - (style === 'faint' ? 14 : 36);
+    const path = document.createElementNS(SVGNS, 'path');
+    path.setAttribute('d', `M ${A.x} ${A.y} Q ${mx} ${ty} ${B.x} ${B.y}`);
+    path.setAttribute('fill', 'none');
+    if(style === 'faint'){
+      path.setAttribute('stroke', 'rgba(74,222,128,.25)');
+      path.setAttribute('stroke-width', '1.5');
+      path.setAttribute('stroke-dasharray', '4 4');
+    }else if(style === 'bad'){
+      path.setAttribute('stroke', '#f87171');
+      path.setAttribute('stroke-width', '2');
+      path.setAttribute('stroke-dasharray', '6 4');
+    }else{
+      path.setAttribute('stroke', '#4ade80');
+      path.setAttribute('stroke-width', '2.5');
+    }
+    this.svg.appendChild(path);
+    const label = (txt, fill, size, y) => {
+      const t = document.createElementNS(SVGNS, 'text');
+      t.setAttribute('x', mx); t.setAttribute('y', y);
+      t.setAttribute('text-anchor', 'middle'); t.setAttribute('fill', fill);
+      t.setAttribute('font-size', size); t.setAttribute('font-weight', '700');
+      t.textContent = txt;
+      this.svg.appendChild(t);
+    };
+    if(style === 'good'){
+      const L = path.getTotalLength();
+      path.style.strokeDasharray = L; path.style.strokeDashoffset = L;
+      path.getBoundingClientRect();
+      path.style.transition = 'stroke-dashoffset .45s ease';
+      path.style.strokeDashoffset = '0';
+      if(p.w != null) label(`宽度 ${p.j}−${p.i} = ${p.w}`, '#4ade80', 13, ty - 6);
+    }else if(style === 'bad' && p.label){
+      label(p.label, '#f87171', 12, ty - 6);
+    }
+  }
+}
+
+/* ================= 视图1：主播放器 ================= */
+const viz1 = new BarViz($('viz1bars'), $('svg1'));
+const viz2 = new BarViz($('viz2bars'), $('svg2'));
+const viz3 = new BarViz($('viz3bars'), $('svg3'), i => inspect(i));
+
+let steps = [], cur = 0, playing = false, timer = null;
+let userTouched = false;
+
+function renderStack(s){
+  const box = $('stackBox');
+  box.innerHTML = '';
+  if(!s.stack.length){ box.innerHTML = '<div class="stk-empty">（栈空）</div>'; return; }
+  s.stack.forEach((idx, pos) => {
+    const c = document.createElement('div');
+    const isTop = pos === s.stack.length - 1;
+    c.className = 'stk-cell' + (isTop ? ' top' : '') + (s.event === 'push' && isTop ? ' new' : '');
+    c.innerHTML = (isTop ? '<span class="stk-tag">栈顶</span>' : '') + `下标 ${idx}<b>${arr[idx]}</b>`;
+    box.append(c);
+  });
+}
+
+function render(k){
+  cur = k;
+  const s = steps[k];
+  viz1.mark({stack:s.stack, cur:s.cur, popped:s.popped, pairEnds:s.pair ? [s.pair.i, s.pair.j] : null});
+  viz1.clearArcs();
+  s.pairs.slice(0, -1).forEach(p => viz1.arc(p, 'faint'));
+  if(s.pair) viz1.arc(s.pair, 'good');
+  if(s.event === 'skip' && s.dominator)
+    viz1.arc({i:s.dominator.t, j:s.dominator.i, label:`arr[${s.dominator.t}] ≤ arr[${s.dominator.i}] · 被支配`}, 'bad');
+  if(s.event === 'fail' && s.failInfo)
+    viz1.arc({i:s.failInfo.t, j:s.failInfo.j, label:`arr[${s.failInfo.t}] > arr[${s.failInfo.j}] ✗`}, 'bad');
+
+  renderStack(s);
+
+  const ansEl = $('ansVal');
+  ansEl.textContent = s.ans;
+  if(s.improved){ ansEl.classList.remove('bump'); void ansEl.offsetWidth; ansEl.classList.add('bump'); }
+  $('pairNote').textContent = s.bestPair ? `最优对 (i=${s.bestPair.i}, j=${s.bestPair.j})，宽 ${s.bestPair.w}` : '暂无配对';
+
+  const badge = {
+    1:['phase-1','阶段一 · 建栈（从左到右，只留严格前缀最小值）'],
+    2:['phase-2','阶段二 · 结算（j 从右往左，能配对就弹出）'],
+    0:['phase-0','完成 ✔']
+  }[s.phase];
+  const pb = $('phaseBadge');
+  pb.className = 'phase-badge ' + badge[0]; pb.textContent = badge[1];
+
+  $('codeEl').innerHTML = CODE.map((l, i) => `<div class="cl${i === s.line - 1 ? ' on' : ''}">${l}</div>`).join('');
+  $('descEl').innerHTML = s.desc;
+  $('chipCmp').textContent = s.cmp;
+  $('chipPush').textContent = s.pushc;
+  $('chipPop').textContent = s.popc;
+
+  const logEl = $('logEl');
+  [...logEl.children].forEach((li, i) => li.classList.toggle('on', i === k));
+  const on = logEl.children[k];
+  if(on) on.scrollIntoView({block:'nearest'});
+
+  $('stepInd').textContent = `步骤 ${k + 1} / ${steps.length}`;
+  $('tlCap').textContent = `${k + 1} / ${steps.length}`;
+  const tl = $('tl');
+  tl.max = steps.length - 1; tl.value = k;
+  $('btnPrev').disabled = k === 0;
+  $('btnNext').disabled = k === steps.length - 1;
+}
+
+function buildLog(){
+  const logEl = $('logEl');
+  logEl.innerHTML = '';
+  steps.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="no">#${String(i).padStart(2,'0')}</span>${s.desc}`;
+    li.onclick = () => { userTouched = true; stopPlay(); render(i); };
+    logEl.append(li);
+  });
+}
+
+function speedVal(){ return parseFloat($('speedSel').value); }
+function stopPlay(){ playing = false; clearInterval(timer); $('btnPlay').textContent = '▶ 播放'; }
+function next(){ if(cur < steps.length - 1) render(cur + 1); else stopPlay(); }
+function prev(){ if(cur > 0) render(cur - 1); }
+function play(){
+  if(playing) return;
+  if(cur >= steps.length - 1) render(0);
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  timer = setInterval(next, 1500 / speedVal());
+}
+
+$('btnPlay').onclick = () => { userTouched = true; playing ? stopPlay() : play(); };
+$('btnNext').onclick = () => { userTouched = true; stopPlay(); next(); };
+$('btnPrev').onclick = () => { userTouched = true; stopPlay(); prev(); };
+$('btnReset').onclick = () => { userTouched = true; stopPlay(); render(0); };
+$('btnEnd').onclick = () => { userTouched = true; stopPlay(); render(steps.length - 1); };
+$('speedSel').onchange = () => { if(playing){ stopPlay(); play(); } };
+$('tl').oninput = e => { userTouched = true; stopPlay(); render(+e.target.value); };
+
+document.addEventListener('keydown', e => {
+  if($('view1').hidden) return;
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if(e.key === 'ArrowRight'){ userTouched = true; stopPlay(); next(); }
+  else if(e.key === 'ArrowLeft'){ userTouched = true; stopPlay(); prev(); }
+  else if(e.key === ' '){ e.preventDefault(); userTouched = true; playing ? stopPlay() : play(); }
+});
+
+/* ================= 视图2：暴力 vs 单调栈 ================= */
+let bSteps = null, bCur = 0, bTimer = null;
+let rSteps = null, rCur = 0, rTimer = null;
+
+function stopTab2(){ clearInterval(bTimer); clearInterval(rTimer); bTimer = rTimer = null; }
+
+function renderBrute(k){
+  bCur = k;
+  const s = bSteps[k];
+  viz2.mark({stack:[], curs: s.type === 'check' ? [s.i, s.j] : [], pairEnds: s.bp ? [s.bp.i, s.bp.j] : null});
+  viz2.clearArcs();
+  (s.goods || []).forEach(p => viz2.arc(p, 'faint'));
+  if(s.type === 'check')
+    viz2.arc({i:s.i, j:s.j, w: s.ok ? s.w : null}, s.ok ? 'good' : 'bad');
+  $('statusLine2').innerHTML = s.desc;
+  $('cntBrute').textContent = s.cnt;
+  $('cntBest2').textContent = s.best;
+  $('phaseBadge2').className = 'phase-badge ' + (s.type === 'done' ? 'phase-0' : 'phase-2');
+  $('phaseBadge2').textContent = s.type === 'done' ? '暴力完成 ✔' : (s.type === 'check' ? `暴力枚举 · ${s.i},${s.j}` : '暴力枚举');
+}
+
+function renderRace(k){
+  rCur = k;
+  const s = rSteps[k];
+  viz2.mark({stack:s.stack, cur:s.cur, popped:s.popped, pairEnds: s.pair ? [s.pair.i, s.pair.j] : null});
+  viz2.clearArcs();
+  s.pairs.slice(0, -1).forEach(p => viz2.arc(p, 'faint'));
+  if(s.pair) viz2.arc(s.pair, 'good');
+  if(s.event === 'skip' && s.dominator)
+    viz2.arc({i:s.dominator.t, j:s.dominator.i, label:'被支配'}, 'bad');
+  if(s.event === 'fail' && s.failInfo)
+    viz2.arc({i:s.failInfo.t, j:s.failInfo.j, label:'✗'}, 'bad');
+  $('statusLine2').innerHTML = s.desc;
+  $('cntStack').textContent = s.cmp + s.pushc + s.popc;
+  $('cntBest2').textContent = s.ans;
+  $('phaseBadge2').className = 'phase-badge ' + (s.phase === 0 ? 'phase-0' : (s.phase === 1 ? 'phase-1' : 'phase-2'));
+  $('phaseBadge2').textContent = s.phase === 0 ? '单调栈完成 ✔' : (s.phase === 1 ? '单调栈 · 建栈' : '单调栈 · 结算');
+}
+
+function resetTab2(){
+  stopTab2();
+  bSteps = null; rSteps = null;
+  viz2.clearArcs();
+  viz2.mark({stack:[]});
+  const n = arr.length;
+  $('phaseBadge2').className = 'phase-badge phase-2';
+  $('phaseBadge2').textContent = '待运行';
+  $('cntBrute').textContent = '—';
+  $('cntStack').textContent = '—';
+  $('cntBruteFormula').textContent = `${n}×${n-1}/2 = ${n*(n-1)/2}`;
+  $('arrNote2').textContent = `当前数组 [${arr.join(', ')}]，n = ${n}`;
+  $('statusLine2').innerHTML = '选择上方按钮开始演示。暴力法把所有数对都检查一遍；单调栈只保留必要的候选，用线性代价得到相同答案。';
+  buildChart();
+}
+
+$('btnBrute').onclick = () => {
+  stopTab2();
+  bSteps = genBruteSteps(arr); bCur = 0;
+  renderBrute(0);
+  bTimer = setInterval(() => { bCur < bSteps.length - 1 ? renderBrute(bCur + 1) : stopTab2(); }, 260);
+};
+$('btnStack').onclick = () => {
+  stopTab2();
+  rSteps = genSteps(arr); rCur = 0;
+  renderRace(0);
+  rTimer = setInterval(() => { rCur < rSteps.length - 1 ? renderRace(rCur + 1) : stopTab2(); }, 120);
+};
+$('btnSkip2').onclick = () => {
+  if(bSteps){ renderBrute(bSteps.length - 1); stopTab2(); }
+  else if(rSteps){ renderRace(rSteps.length - 1); stopTab2(); }
+};
+$('btnReset2').onclick = resetTab2;
+
+$('fuzzBtn').onclick = () => {
+  const T = 500; let bad = 0, ex = null;
+  for(let t = 0; t < T; t++){
+    const n = 2 + Math.floor(Math.random() * 11);
+    const a = Array.from({length:n}, () => Math.floor(Math.random() * 10));
+    if(bruteSol(a) !== stackSol(a)){ bad++; ex = a; break; }
+  }
+  $('fuzzOut').innerHTML = bad
+    ? `<span class="bad">❌ 发现不一致！</span> 数组 [${ex.join(', ')}]：暴力=${bruteSol(ex)}，单调栈=${stackSol(ex)}`
+    : `<span class="ok">✅ 对拍通过</span>：${T} 组随机数组（n≤12，值 0–9），暴力法与单调栈结果全部一致。`;
+};
+
+function buildChart(){
+  const W = 330, H = 200, L = 40, T = 14, R = 12, B = 30;
+  const nMax = 40, yMax = 800;
+  const x = n => L + (n - 2) / (nMax - 2) * (W - L - R);
+  const y = v => T + (1 - v / yMax) * (H - T - B);
+  let s = '';
+  for(let gy = 0; gy <= 800; gy += 200){
+    s += `<line x1="${L}" y1="${y(gy)}" x2="${W-R}" y2="${y(gy)}" stroke="#22314c" stroke-width="1"/>`;
+    s += `<text x="${L-6}" y="${y(gy)+3}" text-anchor="end" fill="#64748b" font-size="9">${gy}</text>`;
+  }
+  for(let gn = 2; gn <= 40; gn += 10){
+    s += `<text x="${x(gn)}" y="${H-12}" text-anchor="middle" fill="#64748b" font-size="9">${gn}</text>`;
+  }
+  const bp = [], sp = [];
+  for(let n = 2; n <= 40; n++){
+    bp.push(`${x(n)},${y(n*(n-1)/2)}`);
+    sp.push(`${x(n)},${y(3*n)}`);
+  }
+  s += `<polyline points="${bp.join(' ')}" fill="none" stroke="#f87171" stroke-width="2"/>`;
+  s += `<polyline points="${sp.join(' ')}" fill="none" stroke="#38bdf8" stroke-width="2"/>`;
+  const n = arr.length;
+  const last = steps[steps.length - 1];
+  const stackOps = last ? last.cmp + last.pushc + last.popc : 0;
+  s += `<circle cx="${x(n)}" cy="${y(n*(n-1)/2)}" r="4" fill="#f87171"/>`;
+  s += `<circle cx="${x(n)}" cy="${y(stackOps)}" r="4" fill="#38bdf8"/>`;
+  s += `<text x="${x(n)}" y="${y(stackOps)-8}" text-anchor="middle" fill="#38bdf8" font-size="10" font-weight="700">${stackOps}</text>`;
+  s += `<text x="${x(n)}" y="${y(n*(n-1)/2)-8}" text-anchor="middle" fill="#f87171" font-size="10" font-weight="700">${n*(n-1)/2}</text>`;
+  s += `<text x="${(L+W-R)/2}" y="${H-2}" text-anchor="middle" fill="#94a3b8" font-size="9.5">数组长度 n →（纵轴：操作次数）</text>`;
+  $('chartBox').innerHTML = `<svg viewBox="0 0 ${W} ${H}">${s}</svg>`;
+}
+
+/* ================= 视图3：正确性交互 ================= */
+function candidatesOf(a){
+  const out = []; let m = Infinity;
+  a.forEach((v, i) => { if(v < m){ out.push(i); m = v; } });
+  return out;
+}
+let lastInspect = null;
+
+function resetTab3(){
+  lastInspect = null;
+  viz3.clearArcs();
+  viz3.mark({stack: candidatesOf(arr)});
+  $('insightText').innerHTML = '👇 <b>点击任意一根柱子</b>，看看它在算法里的“角色”：是候选左端点（蓝），还是被支配而淘汰（红线），以及<b>为什么</b>。';
+}
+
+function inspect(i){
+  lastInspect = i;
+  viz3.clearArcs();
+  const a = arr;
+  if(i === 0){
+    viz3.mark({stack:[0], cur:0});
+    $('insightText').innerHTML = `<b>下标 0（值 ${a[0]}）</b>：第一个元素，前面没有对手，<span class="ok">必然入栈</span>，是初始候选左端点。`;
+    return;
+  }
+  let m = Infinity, p = -1;
+  for(let k = 0; k < i; k++) if(a[k] < m){ m = a[k]; p = k; }
+  if(a[i] < m){
+    viz3.mark({stack: candidatesOf(a.slice(0, i + 1)), cur:i});
+    $('insightText').innerHTML = `<b>下标 ${i}（值 ${a[i]}）</b>：严格小于前面所有值（此前前缀最小是 ${m}）→ <span class="ok">严格前缀最小值，入栈</span>，成为候选左端点。<br><br>含义：任何更早的位置值都不小于它；对任意右端点 j，用它配对至少不劣，因此不能淘汰。`;
+  }else{
+    viz3.mark({stack: candidatesOf(a.slice(0, i)), cur:i});
+    viz3.arc({i:p, j:i, label:`arr[${p}]=${a[p]} ≤ arr[${i}]=${a[i]} · ${i} 被 ${p} 支配`}, 'bad');
+    $('insightText').innerHTML = `<b>下标 ${i}（值 ${a[i]}）</b>：存在更靠左的 p=${p}，<code>arr[${p}]=${a[p]}</code> ≤ <code>arr[${i}]=${a[i]}</code> → <span class="bad">被支配，不入栈</span>。<br><br>理由（引理一）：任何满足 A[${i}] ≤ A[j] 的 j 也满足 A[${p}] ≤ A[j]，且 j−${p} &gt; j−${i}——用 ${p} 当左端点只会更宽，所以 ${i} 可以安全淘汰。<br><br>相等也算支配：值相同时保留更早的下标，这正是入栈条件写成「严格小于」的原因。`;
+  }
+}
+
+/* ================= 引理卡片小图 ================= */
+function miniViz(el, bars, arcs){
+  const W = 300, H = 128, bw = 34, gap = 14, base = H - 22, maxH = 74;
+  const n = bars.length, total = n * bw + (n - 1) * gap, x0 = (W - total) / 2;
+  let s = `<defs><linearGradient id="gblue" x1="0" y1="0" x2="0" y2="1">
+    <stop offset="0" stop-color="#3b82f6"/><stop offset="1" stop-color="#1d4ed8"/></linearGradient></defs>`;
+  const pt = [];
+  bars.forEach((b, i) => {
+    const x = x0 + i * (bw + gap), h = maxH * b.h, y = base - h;
+    pt.push({x: x + bw / 2, y: y - 6});
+    s += `<rect x="${x}" y="${y}" width="${bw}" height="${h}" rx="5" class="mb ${b.cls || ''}"/>`;
+    s += `<text x="${x + bw / 2}" y="${base + 13}" text-anchor="middle" class="mt">${b.t || ''}</text>`;
+    if(b.v != null) s += `<text x="${x + bw / 2}" y="${y - 5}" text-anchor="middle" class="mt mv">${b.v}</text>`;
+  });
+  arcs.forEach(a => {
+    const A = pt[a.from], B = pt[a.to];
+    const mx = (A.x + B.x) / 2, ty = Math.min(A.y, B.y) - (a.dy || 20);
+    s += `<path d="M ${A.x} ${A.y} Q ${mx} ${ty} ${B.x} ${B.y}" class="ma ${a.cls || ''}"/>`;
+    if(a.label) s += `<text x="${mx}" y="${ty - 3}" text-anchor="middle" class="mt ${a.cls || ''}">${a.label}</text>`;
+  });
+  el.innerHTML = `<svg viewBox="0 0 ${W} ${H}" style="width:100%">${s}</svg>`;
+}
+
+miniViz($('mini1'),
+  [{h:.32, cls:'cand', t:'i₁', v:'2'}, {h:.8, t:'', v:'7'}, {h:.55, t:'i₂', v:'5'}, {h:.95, t:'j', v:'9'}],
+  [{from:0, to:3, cls:'good', label:'j−i₁ 更宽 ✔', dy:26}, {from:2, to:3, cls:'dim', label:'j−i₂ 更短', dy:8}]);
+
+miniViz($('mini2'),
+  [{h:.3, cls:'cand', t:'i', v:'1'}, {h:.62, t:"j′", v:'6'}, {h:.5, t:'', v:'5'}, {h:.88, t:'j', v:'8'}],
+  [{from:0, to:3, cls:'good', label:'j−i 已结算 ✔', dy:30}, {from:0, to:1, cls:'dim', label:"j′−i 更小", dy:8}]);
+
+miniViz($('mini3'),
+  [{h:.4, t:'0', v:''}, {h:.28, t:'1', v:''}, {h:.75, t:'…', v:''}, {h:.55, t:'n−1', v:''}],
+  [{from:0, to:1, cls:'good', label:'', dy:18}, {from:2, to:3, cls:'dim', label:'', dy:18}]);
+
+/* ================= 数组切换 / 初始化 ================= */
+function setArray(a){
+  arr = a;
+  $('arrInput').value = a.join(',');
+  $('presetSel').value = '-1';
+  viz1.build(a); viz2.build(a); viz3.build(a);
+  steps = genSteps(a);
+  buildLog();
+  stopPlay();
+  render(0);
+  resetTab2();
+  resetTab3();
+}
+
+$('btnGen').onclick = () => {
+  const vals = $('arrInput').value.split(/[\s,，]+/).filter(x => x !== '').map(Number).filter(v => Number.isFinite(v));
+  if(vals.length < 2){ alert('请至少输入 2 个整数（逗号分隔）'); return; }
+  if(vals.length > 12) alert('最多 12 个元素，已截断');
+  setArray(vals.slice(0, 12));
+  userTouched = true;
+};
+$('btnRandom').onclick = () => {
+  const n = 6 + Math.floor(Math.random() * 5);
+  setArray(Array.from({length:n}, () => Math.floor(Math.random() * 10)));
+  userTouched = true;
+};
+$('presetSel').onchange = e => {
+  const v = +e.target.value;
+  if(v >= 0){ setArray(PRESETS[v].slice()); userTouched = true; }
+};
+
+/* ================= Tab 切换 ================= */
+let activeView = 'view1';
+document.querySelectorAll('.tab').forEach(b => b.onclick = () => {
+  userTouched = true;
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === b));
+  ['view1','view2','view3'].forEach(v => $(v).hidden = (v !== b.dataset.v));
+  activeView = b.dataset.v;
+  if(activeView === 'view1'){ stopPlay(); render(cur); }
+  else if(activeView === 'view2'){
+    stopTab2();
+    if(bSteps) renderBrute(bCur);
+    else if(rSteps) renderRace(rCur);
+    else resetTab2();
+  }else{
+    lastInspect != null ? inspect(lastInspect) : resetTab3();
+  }
+});
+
+window.addEventListener('resize', () => {
+  if(activeView === 'view1') render(cur);
+  else if(activeView === 'view2'){
+    if(bSteps) renderBrute(bCur);
+    else if(rSteps) renderRace(rCur);
+  }else if(activeView === 'view3'){
+    lastInspect != null ? inspect(lastInspect) : resetTab3();
+  }
+});
+
+/* ================= 启动 ================= */
+viz1.build(arr); viz2.build(arr); viz3.build(arr);
+steps = genSteps(arr);
+buildLog();
+render(0);
+resetTab2();
+resetTab3();
+setTimeout(() => { if(!userTouched) play(); }, 1100);
+</script>
+</body>
+</html>

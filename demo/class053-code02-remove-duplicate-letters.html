@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>去除重复字母 · 三开关单调栈演示动画</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#151f33; --panel2:#0f1829; --border:#2a3b58;
+    --text:#e2e8f0; --muted:#94a3b8; --dim:#64748b;
+    --blue:#38bdf8; --blueDeep:#2563eb; --orange:#fb923c; --green:#4ade80;
+    --purple:#a78bfa; --red:#f87171; --gold:#fbbf24;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{
+    background:
+      radial-gradient(900px 420px at 12% -8%, rgba(56,189,248,.10), transparent 60%),
+      radial-gradient(800px 420px at 95% 0%, rgba(167,139,250,.08), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+    padding:18px 22px 40px; min-height:100vh;
+  }
+  header{ margin-bottom:14px;}
+  h1{ font-size:21px;}
+  h1 .sub{ font-size:12.5px; color:var(--muted); font-weight:normal; display:block; margin-top:3px;}
+  .panel{ background:var(--panel); border:1px solid var(--border); border-radius:14px; padding:13px 15px; box-shadow:0 6px 24px rgba(2,8,20,.35);}
+  .panel h3{ font-size:12.5px; color:var(--muted); font-weight:700; margin-bottom:9px; letter-spacing:1px;}
+
+  .toolbar{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px;}
+  .toolbar select, .toolbar input{
+    background:var(--panel2); color:var(--text); border:1px solid var(--border); border-radius:8px; padding:7px 10px; font-size:13px;
+  }
+  .toolbar input{ width:180px; font-family:Consolas,monospace; letter-spacing:1px;}
+  button{ background:#25334d; color:var(--text); border:1px solid #3b4f6b; padding:8px 15px; border-radius:9px; font-size:13px; cursor:pointer; transition:all .15s;}
+  button:hover{ background:#31456a; border-color:#4d678c;}
+  button:disabled{ opacity:.35; cursor:not-allowed;}
+  button.primary{ background:var(--blueDeep); border-color:#3b82f6; font-weight:600;}
+  button.primary:hover{ background:#2f66e0;}
+
+  .layout{ display:grid; grid-template-columns:minmax(430px,1fr) 360px; gap:12px; align-items:stretch;}
+  @media (max-width:1020px){ .layout{ grid-template-columns:1fr;}}
+
+  /* ---- 原串 ---- */
+  .goal{ font-size:12.5px; color:var(--muted); line-height:1.9; margin-bottom:10px; padding:9px 13px; background:var(--panel2); border-radius:10px; border:1px solid var(--border);}
+  .goal b{ color:var(--text);}
+  .str-row{ display:flex; gap:7px; justify-content:center; flex-wrap:wrap; padding:18px 8px 6px;}
+  .s-cell{ width:38px; text-align:center; transition:opacity .3s;}
+  .s-ch{ height:44px; border-radius:9px; background:linear-gradient(180deg,#414f66,#2d3b52); border:1.5px solid #5c708f; display:flex; align-items:center; justify-content:center; font-size:19px; font-weight:800; font-family:Consolas,monospace; transition:all .25s; position:relative;}
+  .s-cell.done .s-ch{ opacity:.38;}
+  .s-cell.cur .s-ch{ box-shadow:0 0 0 3px var(--orange), 0 0 20px rgba(251,146,60,.65); transform:translateY(-5px); background:linear-gradient(180deg,#5b6c88,#3c4d6b);}
+  .s-cell.hi .s-ch{ box-shadow:0 0 0 3px var(--green), 0 0 16px rgba(74,222,128,.55); animation:hiPulse 1s ease-in-out infinite;}
+  @keyframes hiPulse{ 0%,100%{box-shadow:0 0 0 2.5px var(--green),0 0 8px rgba(74,222,128,.4);} 50%{box-shadow:0 0 0 4px var(--green),0 0 22px rgba(74,222,128,.9);}}
+  .s-cell.skipd .s-ch{ opacity:.35; text-decoration:line-through; text-decoration-color:var(--red); text-decoration-thickness:2.5px; border-color:#7c4a4a;}
+  .s-idx{ margin-top:5px; font-size:10.5px; color:var(--dim); font-family:Consolas,monospace;}
+
+  /* ---- 栈 ---- */
+  .stack-zone{ margin-top:16px; padding:12px 12px 10px; background:var(--panel2); border-radius:12px; border:1px dashed #3b5075; position:relative; min-height:112px;}
+  .stack-caps{ display:flex; justify-content:space-between; font-size:10.5px; color:var(--dim); margin-bottom:8px; font-family:Consolas,monospace;}
+  .stack-row{ display:flex; gap:7px; justify-content:center; align-items:flex-end; min-height:56px;}
+  .stk-c{ width:42px; height:52px; border-radius:9px; background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1.5px solid #60a5fa; display:flex; align-items:center; justify-content:center; font-size:21px; font-weight:800; font-family:Consolas,monospace; position:relative; transition:all .25s;}
+  .stk-c.top::after{ content:'栈顶'; position:absolute; top:-19px; left:50%; transform:translateX(-50%); font-size:10px; color:var(--blue); font-weight:700;}
+  .stk-c.new{ animation:stkIn .4s ease;}
+  @keyframes stkIn{ from{ transform:translateY(-16px) scale(.7); opacity:0; background:var(--green);} }
+  .stk-c.guarded{ box-shadow:0 0 0 3px var(--red), 0 0 18px rgba(248,113,113,.6);}
+  .stk-c .shield{ position:absolute; top:-20px; right:-7px; font-size:14px;}
+  .stk-empty{ color:var(--dim); font-size:12.5px; align-self:center;}
+  .fly{ position:absolute; top:14px; left:50%; transform:translateX(-50%); font-size:22px; font-weight:800; font-family:Consolas,monospace; color:var(--red); animation:flyUp .9s ease forwards; pointer-events:none;}
+  @keyframes flyUp{ from{ opacity:1; transform:translate(-50%,0);} to{ opacity:0; transform:translate(-50%,-44px);} }
+
+  .result-strip{ margin-top:12px; display:flex; align-items:center; gap:12px; justify-content:center; flex-wrap:wrap;}
+  .rs-lab{ font-size:12px; color:var(--muted);}
+  .rs-val{ font-family:Consolas,monospace; font-size:19px; font-weight:800; letter-spacing:2px; color:var(--blue); background:var(--panel2); border:1px solid #2c3f63; border-radius:9px; padding:6px 14px; min-height:38px; min-width:60px; text-align:center;}
+  .rs-val.final{ color:var(--green); border-color:#2f5a44; animation:bump .65s ease;}
+  @keyframes bump{ 0%{transform:scale(1)} 30%{transform:scale(1.18); box-shadow:0 0 24px rgba(74,222,128,.5);} 100%{transform:scale(1)}}
+
+  /* ---- 右侧面板 ---- */
+  .side{ display:flex; flex-direction:column; gap:12px;}
+  .sw-row{ display:flex; align-items:center; gap:10px; padding:7px 10px; border-radius:9px; background:var(--panel2); border:1px solid var(--border); font-size:13px; margin-bottom:6px; min-height:40px;}
+  .sw-ico{ width:24px; height:24px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:13px; font-weight:800; flex:none;}
+  .sw-ico.yes{ background:rgba(74,222,128,.18); color:var(--green); border:1px solid var(--green);}
+  .sw-ico.no{ background:rgba(100,116,139,.15); color:var(--dim); border:1px solid #475569;}
+  .sw-ico.na{ background:rgba(100,116,139,.08); color:#3b4a5f; border:1px dashed #3b4a5f;}
+  .sw-row.hot{ border-color:var(--blue); box-shadow:0 0 10px rgba(56,189,248,.18);}
+  .sw-row .detail{ margin-left:auto; font-family:Consolas,monospace; font-size:12.5px; color:var(--muted);}
+  .sw-concl{ margin-top:9px; padding:9px 12px; border-radius:9px; font-size:13.5px; font-weight:700; text-align:center; border:1px solid;}
+  .sc-skip{ color:var(--dim); border-color:#475569; background:rgba(100,116,139,.08);}
+  .sc-pop{ color:var(--green); border-color:var(--green); background:rgba(74,222,128,.10);}
+  .sc-push{ color:var(--blue); border-color:var(--blue); background:rgba(56,189,248,.08);}
+  .sc-guard{ color:var(--red); border-color:var(--red); background:rgba(248,113,113,.10); animation:bump2 .5s ease;}
+  @keyframes bump2{ 0%{transform:scale(1)} 40%{transform:scale(1.06)} 100%{transform:scale(1)}}
+
+  .cnts-row{ display:flex; gap:7px; flex-wrap:wrap;}
+  .cnt-chip{ min-width:52px; text-align:center; background:var(--panel2); border:1px solid var(--border); border-radius:9px; padding:6px 4px 5px; transition:all .2s;}
+  .cnt-chip .c{ font-family:Consolas,monospace; font-size:16px; font-weight:800;}
+  .cnt-chip .n{ font-family:Consolas,monospace; font-size:13px; color:var(--muted); margin-top:2px;}
+  .cnt-chip.hot{ border-color:var(--blue); box-shadow:0 0 10px rgba(56,189,248,.3);}
+  .cnt-chip.zero .n{ color:var(--red); font-weight:700;}
+  .cnt-chip .z{ display:block; font-size:9px; color:var(--red); font-weight:700;}
+  .cnt-note{ font-size:11.5px; color:var(--dim); margin-top:8px; line-height:1.7;}
+
+  .enter-row{ display:flex; gap:6px; flex-wrap:wrap;}
+  .en-chip{ font-family:Consolas,monospace; font-size:14px; font-weight:800; width:34px; text-align:center; padding:5px 0; border-radius:8px; border:1px solid var(--border); background:var(--panel2); color:var(--dim);}
+  .en-chip.in{ color:var(--green); border-color:#2f5a44; background:rgba(74,222,128,.10);}
+
+  /* ---- 代码 ---- */
+  .bottom-grid{ display:grid; grid-template-columns:minmax(320px,1fr) minmax(300px,1fr); gap:12px; margin-top:12px;}
+  @media (max-width:1020px){ .bottom-grid{ grid-template-columns:1fr;} }
+  .code-panel pre{ font-family:Consolas,"Courier New",monospace; font-size:12.5px; line-height:1.8; overflow-x:auto;}
+  .cl{ padding:0 8px; border-left:3px solid transparent; border-radius:4px; white-space:pre; color:#c3cfdf;}
+  .cl.on{ background:rgba(56,189,248,.14); border-left-color:var(--blue); color:#eef4fb;}
+  .cl .cm{ color:#71839b;}
+  .desc-panel{ font-size:13.5px; line-height:1.95; min-height:70px;}
+  .desc-panel code{ background:#1c2a44; border:1px solid #34486b; border-radius:5px; padding:1px 6px; font-family:Consolas,monospace; font-size:12px; color:#a5d8ff;}
+  .ok{ color:var(--green); font-weight:700;} .bad{ color:var(--red); font-weight:700;}
+
+  .controls{ margin-top:12px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .step-ind{ font-size:13px; color:var(--muted); min-width:100px; font-family:Consolas,monospace;}
+  .speed select{ background:var(--panel2); color:var(--text); border:1px solid #3b4f6b; border-radius:7px; padding:7px 8px; font-size:13px;}
+  .speed{ font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px;}
+  .timeline{ margin-top:10px; display:flex; align-items:center; gap:12px;}
+  .timeline input[type=range]{ flex:1; accent-color:var(--blue); height:22px; cursor:pointer;}
+  .tl-cap{ font-size:12px; color:var(--dim); white-space:nowrap;}
+
+  .log-panel{ margin-top:12px; max-height:200px; overflow-y:auto;}
+  .log-panel ol{ list-style:none;}
+  .log-panel li{ font-size:12.5px; padding:4px 12px; border-left:3px solid transparent; color:var(--muted); border-radius:0 6px 6px 0; line-height:1.65; cursor:pointer;}
+  .log-panel li:hover{ background:rgba(56,189,248,.07);}
+  .log-panel li .no{ display:inline-block; width:44px; color:#5c7391; font-family:Consolas,monospace;}
+  .log-panel li.on{ background:rgba(56,189,248,.12); border-left-color:var(--blue); color:var(--text);}
+
+  .legend{ display:flex; gap:14px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); padding:8px 14px 0;}
+  .legend i{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px;}
+  .l-orange{ background:transparent; border:2.5px solid var(--orange);}
+  .l-green{ background:transparent; border:2.5px solid var(--green);}
+  .l-red{ background:transparent; border:2px solid var(--red);}
+
+  footer{ margin-top:20px; font-size:12px; color:#546480; text-align:center; line-height:1.9;}
+  ::-webkit-scrollbar{ width:9px; height:9px;}
+  ::-webkit-scrollbar-thumb{ background:#2a3b58; border-radius:5px;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>去除重复字母 · 演示动画
+    <span class="sub">LeetCode 316 · class053 Code02 · 贪心 + 单调栈 · 三个开关决定弹与不弹</span>
+  </h1>
+</header>
+
+<div class="toolbar panel">
+  <label style="font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px;">示例
+    <select id="presetSel">
+      <option value="-1">— 选择 —</option>
+      <option value="0">bcabc → abc（连环弹出）</option>
+      <option value="1" selected>cbacdcbc → acdb（死守+跳过）</option>
+      <option value="2">leetcode → letcod（连环死守）</option>
+      <option value="3">abacb → abc（跳过为主）</option>
+    </select>
+  </label>
+  <label style="font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px;">自定义
+    <input id="strInput" value="cbacdcbc" maxlength="16">
+  </label>
+  <button id="btnGen">生成</button>
+  <button id="btnRandom">🎲 随机</button>
+</div>
+
+<div class="layout">
+  <section class="panel">
+    <div class="goal"><b>目标</b>：每个字母保留恰好一次、不打乱相对顺序，且<b>字典序最小</b>。策略：维护一个<b>栈内递增</b>的单调栈（小字母尽量放前面），但弹出前必须过「三关」。</div>
+    <div class="str-row" id="strRow"></div>
+    <div class="legend">
+      <span><i class="l-orange"></i>当前字符</span>
+      <span><i class="l-green"></i>被弹字母的"下一次出现"（库存的证据）</span>
+      <span><i class="l-red"></i>被跳过的重复字符</span>
+      <span style="color:var(--dim)">暗淡 = 已处理</span>
+    </div>
+    <div class="stack-zone">
+      <div class="stack-caps"><span>← 栈底</span><span>栈内保持字典序递增</span><span>栈顶 →</span></div>
+      <div class="stack-row" id="stackRow"></div>
+    </div>
+    <div class="result-strip">
+      <span class="rs-lab">当前栈（结果预览）</span>
+      <span class="rs-val" id="resVal"></span>
+      <span class="rs-lab">最终答案</span>
+      <span class="rs-val" id="finalVal" style="color:var(--dim);">…</span>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel">
+      <h3>⚡ 三个开关 · 当前决策</h3>
+      <div class="sw-row" id="sw1row">
+        <span class="sw-ico na" id="sw1ico">?</span>
+        <span>① <b>'<span id="sw1cur">?</span>'</b> 已经在栈中了吗？</span>
+        <span class="detail" id="sw1d"></span>
+      </div>
+      <div class="sw-row" id="sw2row">
+        <span class="sw-ico na" id="sw2ico">?</span>
+        <span>② 栈顶 <b>'<span id="sw2top">?</span>'</b> &gt; 当前字符？</span>
+        <span class="detail" id="sw2d"></span>
+      </div>
+      <div class="sw-row" id="sw3row">
+        <span class="sw-ico na" id="sw3ico">?</span>
+        <span>③ '<span id="sw3top">?</span>' 后面还有库存吗？</span>
+        <span class="detail" id="sw3d"></span>
+      </div>
+      <div class="sw-concl sc-push" id="swConcl">准备开始</div>
+    </div>
+    <div class="panel">
+      <h3>📦 词频库存 cnts（当前位置右边还剩几个）</h3>
+      <div class="cnts-row" id="cntsRow"></div>
+      <div class="cnt-note">库存 = 0 意味着这个字母已经<b style="color:var(--red)">绝版</b>：弹掉它就永远失去了 → 死守。</div>
+    </div>
+    <div class="panel">
+      <h3>🚪 在栈字母 enter[]</h3>
+      <div class="enter-row" id="enterRow"></div>
+    </div>
+  </aside>
+</div>
+
+<div class="bottom-grid">
+  <div class="panel code-panel">
+    <h3>算法代码（高亮 = 当前执行行）</h3>
+    <pre id="codeEl"></pre>
+  </div>
+  <div class="panel desc-panel">
+    <h3>当前步骤解说</h3>
+    <div id="descEl"></div>
+  </div>
+</div>
+
+<div class="controls panel">
+  <button id="btnReset">⏮ 重置</button>
+  <button id="btnPrev">◀ 上一步</button>
+  <button id="btnPlay" class="primary">▶ 播放</button>
+  <button id="btnNext">下一步 ▶</button>
+  <button id="btnEnd">⏭ 到结尾</button>
+  <span class="step-ind" id="stepInd"></span>
+  <label class="speed">速度
+    <select id="speedSel">
+      <option value="0.5">0.5x（慢）</option>
+      <option value="0.8">0.8x</option>
+      <option value="1" selected>1x</option>
+      <option value="1.6">1.6x</option>
+      <option value="2.5">2.5x（快）</option>
+    </select>
+  </label>
+</div>
+<div class="timeline">
+  <span class="tl-cap">时间轴</span>
+  <input type="range" id="tl" min="0" max="1" value="0">
+  <span class="tl-cap" id="tlCap"></span>
+</div>
+
+<div class="panel log-panel">
+  <h3>执行日志（点击任意行可直接跳转）</h3>
+  <ol id="logEl"></ol>
+</div>
+
+<footer>
+  去除重复字母（LeetCode 316）· 贪心 + 单调栈 · 时间 O(n)（每个字符至多入栈/出栈一次）· 空间 O(26)<br>
+  精髓：弹出不是无条件的——开关③（库存）是"死守"与"放行"的分界线
+</footer>
+
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+
+const CODE = [
+  'cnts[]  统计词频；enter[] 标记是否在栈',
+  'for (char cur : s) {',
+  '  cnts[cur]--;                        <span class="cm">// 库存-1（放最后统一扣）</span>',
+  '  if (!enter[cur]) {                  <span class="cm">// 开关①：不在栈中</span>',
+  '    while (r>0 && 栈顶&gt;cur && cnts[栈顶]&gt;0) {  <span class="cm">// ②③</span>',
+  '      enter[栈顶]=false; 弹出;',
+  '    }',
+  '    cur 入栈; enter[cur]=true;',
+  '  }  <span class="cm">// 已在栈中 → 什么都不做（跳过这个重复字符）</span>',
+  '}',
+  'return 栈中字符;'
+];
+
+const PRESETS = ['bcabc', 'cbacdcbc', 'leetcode', 'abacb'];
+
+let s = 'cbacdcbc';
+let letters = [];
+let steps = [], cur = 0, playing = false, timer = null;
+
+function genSteps(str){
+  const n = str.length;
+  const cnts = {}, enter = new Set(), stack = [];
+  for(const c of str) cnts[c] = (cnts[c] || 0) + 1;
+  const out = [], skipped = [];
+  const nextIdx = (ch, from) => { for(let k = from + 1; k < n; k++) if(str[k] === ch) return k; return -1; };
+  const snap = o => out.push(Object.assign({
+    desc:'', pos:-1, cur:'', stack:stack.join(''), cnts:{...cnts}, enter:[...enter].sort(),
+    event:'init', popped:null, popNext:-1, guardAt:-1, hlLetter:null,
+    switches:null, line:1, skipped:skipped.slice()
+  }, o));
+
+  snap({event:'init', line:1,
+    desc:`<b>准备</b>：统计全串词频 <code>cnts</code>（任意时刻它表示"当前位置右边还剩几个"）。规则预告：栈内保持递增；想弹栈顶，必须同时通过 <b>开关②（栈顶更大）</b>和 <b>开关③（栈顶还有库存）</b>。`});
+
+  for(let i = 0; i < n; i++){
+    const c = str[i];
+    if(enter.has(c)){
+      skipped.push(i);
+      cnts[c]--;
+      snap({event:'skip', pos:i, cur:c, line:9, hlLetter:c,
+        switches:{a:'skip'},
+        desc:`<b>i=${i}：'${c}'</b> —— 开关①：<span class="bad">已在栈中</span> → 直接跳过（划掉）。栈里那个 '${c}' 位置更早，字典序只会更优，后来的一律不要。库存剩 ${cnts[c]}。`});
+      continue;
+    }
+    const popsHere = [];
+    while(stack.length && stack[stack.length-1] > c && cnts[stack[stack.length-1]] > 0){
+      const top = stack[stack.length-1];
+      const stock = cnts[top];
+      const nxt = nextIdx(top, i);
+      enter.delete(top); stack.pop(); popsHere.push(top);
+      snap({event:'pop', pos:i, cur:c, popped:top, popNext:nxt, hlLetter:top, line:5,
+        stack:stack.join(''), enter:[...enter].sort(),
+        switches:{a:'pop', top},
+        desc:`<b>i=${i}：'${c}'</b> 想进栈 —— 开关②：栈顶 '${top}' &gt; '${c}' ✓；开关③：'${top}' 还有 <span class="ok">库存 ${stock}</span>（下一个出现在 <span class="ok">i=${nxt}</span>，已绿色高亮）✓ → <span class="ok">弹出 '${top}'</span>。不亏：它待会儿会带着更好的位置回来。`});
+    }
+    let stopReason, guardAt = -1, sw = {a:'push'};
+    if(!stack.length){
+      stopReason = '栈已空，直接入栈';
+    }else{
+      const top = stack[stack.length-1];
+      if(top <= c){
+        stopReason = `栈顶 '${top}' ≤ '${c}'，顺序本来就对（开关②不通过）`;
+        sw = {a:'push', top, s2:false};
+      }else{
+        guardAt = stack.length - 1; // 被死守的栈顶在 push 后仍位于此下标
+        sw = {a:'guard', top};
+        stopReason = `栈顶 '${top}' &gt; '${c}'，但它的<b>库存 = 0，绝版了</b> → <span class="bad">🛡 死守，不许弹</span>`;
+      }
+    }
+    stack.push(c); enter.add(c); cnts[c]--;
+    snap({event:'push', pos:i, cur:c, line:8, guardAt, hlLetter:(sw.top || null),
+      switches:sw,
+      desc:`<b>i=${i}：'${c}' 入栈</b>。停止弹出的原因：${stopReason}。${popsHere.length ? `（这一轮共弹出 ${popsHere.length} 个：${popsHere.join('、')}）` : ''}当前栈：[${stack.join(' ')}]。`});
+  }
+  snap({event:'done', line:11,
+    desc:`<b>结束</b>：栈中从底到顶即答案 <span class="ok">"${stack.join('')}"</span>。每个字母恰好一次 ✓ 相对顺序未变 ✓ 字典序最小 ✓（贪心由三开关共同保证）。`});
+  return out;
+}
+
+/* ---------- 渲染 ---------- */
+function render(k){
+  cur = k;
+  const st = steps[k];
+  // 原串
+  const row = $('strRow');
+  row.innerHTML = '';
+  s.split('').forEach((ch, idx) => {
+    const cell = document.createElement('div'); cell.className = 's-cell';
+    if(idx < st.pos) cell.classList.add('done');
+    if(idx === st.pos) cell.classList.add('cur');
+    if(idx === st.popNext) cell.classList.add('hi');
+    if(st.skipped.includes(idx)) cell.classList.add('skipd');
+    cell.innerHTML = `<div class="s-ch">${ch}</div><div class="s-idx">${idx}</div>`;
+    row.appendChild(cell);
+  });
+  // 栈
+  const sr = $('stackRow');
+  sr.innerHTML = '';
+  const sk = st.stack;
+  if(!sk.length){
+    sr.innerHTML = '<div class="stk-empty">（栈空）</div>';
+  }else{
+    sk.split('').forEach((ch, idx) => {
+      const c = document.createElement('div');
+      c.className = 'stk-c' + (idx === sk.length - 1 ? ' top' : '');
+      if(st.event === 'push' && idx === sk.length - 1) c.classList.add('new');
+      if(st.guardAt === idx && (st.event === 'push')){ c.classList.add('guarded'); c.innerHTML = '<span class="shield">🛡</span>'; }
+      c.append(document.createTextNode(ch));
+      sr.appendChild(c);
+    });
+  }
+  if(st.event === 'pop'){
+    const fly = document.createElement('div');
+    fly.className = 'fly';
+    fly.textContent = '−' + st.popped;
+    fly.style.left = (30 + (sk.length) * 49) + 'px';
+    sr.parentElement.appendChild(fly);
+    setTimeout(() => fly.remove(), 950);
+  }
+  $('resVal').textContent = sk;
+  if(st.event === 'done'){ $('finalVal').textContent = sk; $('finalVal').classList.add('final'); }
+  else { $('finalVal').textContent = '…'; $('finalVal').classList.remove('final'); }
+
+  // 词频
+  const cr = $('cntsRow');
+  cr.innerHTML = '';
+  letters.forEach(L => {
+    const n = st.cnts[L] != null ? st.cnts[L] : 0;
+    const chip = document.createElement('div');
+    chip.className = 'cnt-chip' + (st.hlLetter === L ? ' hot' : '') + (n === 0 ? ' zero' : '');
+    chip.innerHTML = `<div class="c">${L}</div><div class="n">${n}${n === 0 ? '<span class="z">绝版</span>' : ''}</div>`;
+    cr.appendChild(chip);
+  });
+  // enter
+  const er = $('enterRow');
+  er.innerHTML = '';
+  letters.forEach(L => {
+    const c = document.createElement('div');
+    c.className = 'en-chip' + (st.enter.includes(L) ? ' in' : '');
+    c.textContent = L;
+    er.appendChild(c);
+  });
+
+  // 三个开关
+  const setIco = (ico, row, state, d) => {
+    const el = $(ico), r = $(row);
+    el.className = 'sw-ico ' + state;
+    el.textContent = state === 'yes' ? '✓' : (state === 'no' ? '✗' : '—');
+    r.classList.toggle('hot', state === 'yes');
+    $(d).textContent = '';
+  };
+  const sw = st.switches;
+  if(!sw){
+    setIco('sw1ico','sw1row','na','sw1d'); setIco('sw2ico','sw2row','na','sw2d'); setIco('sw3ico','sw3row','na','sw3d');
+    $('sw1cur').textContent = '?'; $('sw2top').textContent = '?'; $('sw3top').textContent = '?';
+    $('swConcl').className = 'sw-concl sc-push';
+    $('swConcl').textContent = st.event === 'init' ? '准备开始' : '完成 ✔';
+  }else if(sw.a === 'skip'){
+    setIco('sw1ico','sw1row','yes','sw1d'); setIco('sw2ico','sw2row','na','sw2d'); setIco('sw3ico','sw3row','na','sw3d');
+    $('sw1cur').textContent = st.cur; $('sw1d').textContent = '拦截！';
+    $('swConcl').className = 'sw-concl sc-skip';
+    $('swConcl').textContent = `结论：跳过 '${st.cur}'（开关①拦截，不入栈不弹栈）`;
+  }else if(sw.a === 'pop'){
+    setIco('sw1ico','sw1row','no','sw1d'); setIco('sw2ico','sw2row','yes','sw2d'); setIco('sw3ico','sw3row','yes','sw3d');
+    $('sw1cur').textContent = st.cur; $('sw2top').textContent = sw.top; $('sw3top').textContent = sw.top;
+    $('sw3d').textContent = `剩 ${st.cnts[sw.top] || 0} 个`;
+    $('swConcl').className = 'sw-concl sc-pop';
+    $('swConcl').textContent = `结论：弹出栈顶 '${sw.top}'（②③双绿通过）`;
+  }else if(sw.a === 'guard'){
+    setIco('sw1ico','sw1row','no','sw1d'); setIco('sw2ico','sw2row','yes','sw2d'); setIco('sw3ico','sw3row','no','sw3d');
+    $('sw1cur').textContent = st.cur; $('sw2top').textContent = sw.top; $('sw3top').textContent = sw.top;
+    $('sw3d').textContent = '0 个 · 绝版！';
+    $('swConcl').className = 'sw-concl sc-guard';
+    $('swConcl').textContent = `结论：🛡 死守 '${sw.top}'，'${st.cur}' 直接入栈`;
+  }else{
+    // push（无弹出）
+    setIco('sw1ico','sw1row','no','sw1d');
+    if(sw.top != null){
+      setIco('sw2ico','sw2row','no','sw2d');
+      setIco('sw3ico','sw3row','na','sw3d');
+      $('sw2top').textContent = sw.top; $('sw3top').textContent = sw.top;
+    }else{
+      setIco('sw2ico','sw2row','na','sw2d'); setIco('sw3ico','sw3row','na','sw3d');
+      $('sw2top').textContent = ' '; $('sw3top').textContent = ' ';
+    }
+    $('sw1cur').textContent = st.cur;
+    $('swConcl').className = 'sw-concl sc-push';
+    $('swConcl').textContent = `结论：'${st.cur}' 直接入栈（无人被弹出）`;
+  }
+
+  // 代码 & 解说
+  $('codeEl').innerHTML = CODE.map((l, i) => `<div class="cl${i === st.line - 1 ? ' on' : ''}">${l}</div>`).join('');
+  $('descEl').innerHTML = st.desc;
+
+  // 日志 & 进度
+  const logEl = $('logEl');
+  [...logEl.children].forEach((li, i) => li.classList.toggle('on', i === k));
+  const on = logEl.children[k];
+  if(on) on.scrollIntoView({block:'nearest'});
+  $('stepInd').textContent = `步骤 ${k + 1} / ${steps.length}`;
+  $('tlCap').textContent = `${k + 1} / ${steps.length}`;
+  const tl = $('tl');
+  tl.max = steps.length - 1; tl.value = k;
+  $('btnPrev').disabled = k === 0;
+  $('btnNext').disabled = k === steps.length - 1;
+}
+
+function buildLog(){
+  const logEl = $('logEl');
+  logEl.innerHTML = '';
+  steps.forEach((st, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="no">#${String(i).padStart(2,'0')}</span>${st.desc}`;
+    li.onclick = () => { stopPlay(); render(i); };
+    logEl.appendChild(li);
+  });
+}
+
+function setString(str){
+  s = str;
+  letters = [...new Set(str)].sort();
+  $('strInput').value = str;
+  $('presetSel').value = '-1';
+  steps = genSteps(str);
+  buildLog();
+  stopPlay();
+  render(0);
+}
+
+function speedVal(){ return parseFloat($('speedSel').value); }
+function stopPlay(){ playing = false; clearInterval(timer); $('btnPlay').textContent = '▶ 播放'; }
+function next(){ if(cur < steps.length - 1) render(cur + 1); else stopPlay(); }
+function prev(){ if(cur > 0) render(cur - 1); }
+function play(){
+  if(playing) return;
+  if(cur >= steps.length - 1) render(0);
+  playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  timer = setInterval(next, 1600 / speedVal());
+}
+
+$('btnPlay').onclick = () => playing ? stopPlay() : play();
+$('btnNext').onclick = () => { stopPlay(); next(); };
+$('btnPrev').onclick = () => { stopPlay(); prev(); };
+$('btnReset').onclick = () => { stopPlay(); render(0); };
+$('btnEnd').onclick = () => { stopPlay(); render(steps.length - 1); };
+$('speedSel').onchange = () => { if(playing){ stopPlay(); play(); } };
+$('tl').oninput = e => { stopPlay(); render(+e.target.value); };
+$('presetSel').onchange = e => {
+  const v = +e.target.value;
+  if(v >= 0) setString(PRESETS[v]);
+};
+$('btnGen').onclick = () => {
+  const v = $('strInput').value.trim().toLowerCase().replace(/[^a-z]/g, '');
+  if(v.length < 2){ alert('请输入 2~16 个小写字母'); return; }
+  setString(v.slice(0, 16));
+};
+$('btnRandom').onclick = () => {
+  const pool = 'abcdef';
+  const L = 8 + Math.floor(Math.random() * 5);
+  setString(Array.from({length: L}, () => pool[Math.floor(Math.random() * pool.length)]).join(''));
+};
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if(e.key === 'ArrowRight'){ stopPlay(); next(); }
+  else if(e.key === 'ArrowLeft'){ stopPlay(); prev(); }
+  else if(e.key === ' '){ e.preventDefault(); playing ? stopPlay() : play(); }
+});
+
+/* 启动 */
+setString('cbacdcbc');
+setTimeout(() => { if(!playing) play(); }, 1000);
+</script>
+</body>
+</html>

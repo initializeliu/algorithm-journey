@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最大宽度坡 · 单调栈演示动画</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#1e293b; --panel2:#141f36; --border:#334155;
+    --text:#e2e8f0; --muted:#94a3b8;
+    --blue:#38bdf8; --blueDeep:#2563eb; --orange:#fb923c; --green:#4ade80; --purple:#a78bfa;
+  }
+  *{box-sizing:border-box; margin:0; padding:0;}
+  body{ background:var(--bg); color:var(--text); font-family:"Segoe UI","Microsoft YaHei",sans-serif; padding:18px 22px 34px; }
+  header{ display:flex; align-items:baseline; gap:14px; margin-bottom:14px; flex-wrap:wrap;}
+  h1{ font-size:22px; }
+  h1 .sub{ font-size:13px; color:var(--muted); font-weight:normal; }
+  h1 .sub a{ color:var(--blue); text-decoration:none; }
+  h1 .sub a:hover{ text-decoration:underline; }
+
+  .layout{ display:grid; grid-template-columns: minmax(520px,1fr) 350px; gap:14px; align-items:stretch;}
+  @media (max-width:1000px){ .layout{grid-template-columns:1fr;} }
+  .panel{ background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:12px 14px; }
+  .panel h3{ font-size:13px; color:var(--muted); font-weight:600; margin-bottom:8px; letter-spacing:.5px;}
+
+  .stage{ display:flex; flex-direction:column; gap:10px; min-width:0;}
+  .phase-badge{ align-self:flex-start; font-size:12px; padding:4px 12px; border-radius:999px; font-weight:700; border:1px solid; }
+  .phase-1{ color:var(--blue);  border-color:var(--blue);   background:rgba(56,189,248,.08);}
+  .phase-2{ color:var(--purple);border-color:var(--purple); background:rgba(167,139,250,.08);}
+  .phase-0{ color:var(--green); border-color:var(--green);  background:rgba(74,222,128,.10);}
+
+  .array-wrap{ position:relative; padding:30px 16px 4px; }
+  .bars{ display:flex; align-items:flex-end; gap:10px; justify-content:center; height:240px; }
+  .bar-cell{ width:54px; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; height:100%; }
+  .bar-val{ font-size:15px; font-weight:700; margin-bottom:4px; }
+  .bar{ width:100%; border-radius:8px 8px 3px 3px; background:linear-gradient(180deg,#475569,#334155); border:1.5px solid #64748b; position:relative; transition:background .25s,border-color .25s,box-shadow .25s; }
+  .bar.in-stack{ background:linear-gradient(180deg,#3b82f6,#1d4ed8); border-color:#60a5fa; }
+  .bar.cur{ box-shadow:0 0 0 3px var(--orange), 0 0 18px rgba(251,146,60,.55); }
+  .bar.popped{ background:linear-gradient(180deg,#22c55e,#15803d); border-color:#4ade80; }
+  .bar.pair-end::after{ content:"✓"; position:absolute; top:-24px; left:50%; transform:translateX(-50%); color:var(--green); font-weight:700; }
+  .bar-idx{ margin-top:6px; font-size:12px; color:var(--muted);}
+  #overlay{ position:absolute; inset:0; width:100%; height:100%; pointer-events:none; overflow:visible; }
+  .legend{ display:flex; gap:16px; flex-wrap:wrap; font-size:12px; color:var(--muted); padding:2px 16px 0; }
+  .legend i{ display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:5px; vertical-align:-1px;}
+  .l-blue{ background:linear-gradient(180deg,#3b82f6,#1d4ed8); border:1px solid #60a5fa;}
+  .l-orange{ background:transparent; border:2.5px solid var(--orange); box-shadow:0 0 8px rgba(251,146,60,.5);}
+  .l-green{ background:linear-gradient(180deg,#22c55e,#15803d); border:1px solid #4ade80;}
+
+  .stage-bottom{ display:grid; grid-template-columns: 1fr 190px; gap:12px; }
+  .stack-box{ display:flex; flex-direction:column-reverse; gap:6px; min-height:128px; padding:8px; background:var(--panel2); border-radius:8px; border:1px dashed #475569;}
+  .stk-cell{ background:#1e293b; border:1px solid #3f5578; border-radius:8px; padding:5px 10px; font-size:13px; display:flex; align-items:center; gap:8px; transition:all .25s;}
+  .stk-cell b{ margin-left:auto; font-size:15px; color:var(--blue); }
+  .stk-cell.top{ border-color:var(--blue); box-shadow:0 0 10px rgba(56,189,248,.25); }
+  .stk-tag{ font-size:11px; color:var(--blue); border:1px solid var(--blue); border-radius:999px; padding:0 8px;}
+  .stk-empty{ color:var(--muted); font-size:13px; align-self:center; margin:auto;}
+  .stack-cap{ font-size:11px; color:var(--muted); text-align:right; margin-top:6px;}
+
+  .ans-panel{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:6px; background:var(--panel2); border-radius:8px; border:1px solid #2c3f63; padding:10px;}
+  .ans-num{ font-size:44px; font-weight:800; color:var(--green); line-height:1;}
+  .pair-note{ font-size:12px; color:var(--muted); text-align:center; min-height:16px;}
+
+  .side{ display:flex; flex-direction:column; gap:12px; min-width:0;}
+  .code-panel pre{ font-family:Consolas,"Courier New",monospace; font-size:12.5px; line-height:1.75; overflow-x:auto;}
+  .cl{ padding:0 8px; border-left:3px solid transparent; border-radius:4px; white-space:pre; color:#cbd5e1;}
+  .cl.on{ background:rgba(56,189,248,.14); border-left-color:var(--blue); color:#e2e8f0;}
+  .cl .cm{ color:#7c8ba1;}
+  .desc-panel p{ font-size:13.5px; line-height:1.8; min-height:72px; color:#dbe4f3;}
+
+  .controls{ margin-top:14px; display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  button{ background:#273549; color:var(--text); border:1px solid #3b4f6b; padding:7px 14px; border-radius:8px; font-size:13px; cursor:pointer; transition:all .15s;}
+  button:hover{ background:#33455e; border-color:#4d678c;}
+  button:disabled{ opacity:.4; cursor:not-allowed;}
+  button.primary{ background:var(--blueDeep); border-color:#3b82f6; font-weight:600;}
+  button.primary:hover{ background:#2f66e0;}
+  .step-ind{ font-size:13px; color:var(--muted); margin-left:4px; min-width:92px;}
+  .speed select, .custom-arr input{ background:var(--panel2); color:var(--text); border:1px solid #3b4f6b; border-radius:6px; padding:6px 8px; font-size:13px;}
+  .speed{ font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px;}
+  .custom-arr{ font-size:13px; color:var(--muted); display:flex; align-items:center; gap:6px; margin-left:auto;}
+  .custom-arr input{ width:150px;}
+
+  .log-panel{ margin-top:14px; max-height:190px; overflow-y:auto;}
+  .log-panel ol{ list-style:none; }
+  .log-panel li{ font-size:12.5px; padding:4px 10px; border-left:3px solid transparent; color:var(--muted); border-radius:0 6px 6px 0; line-height:1.6;}
+  .log-panel li .no{ display:inline-block; width:44px; color:#5c7391; font-family:Consolas,monospace;}
+  .log-panel li.on{ background:rgba(56,189,248,.12); border-left-color:var(--blue); color:var(--text);}
+
+  footer{ margin-top:16px; font-size:12px; color:#64748b; text-align:center; line-height:1.8;}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>最大宽度坡 <span class="sub">LeetCode 962 · class053 Code01 · 单调栈演示动画</span></h1>
+</header>
+
+<div class="layout">
+  <section class="stage">
+    <div class="phase-badge phase-1" id="phaseBadge">阶段一 · 建栈（从左到右，只留严格前缀最小值）</div>
+    <div class="panel" style="padding:6px 0 10px;">
+      <div class="array-wrap" id="arrayWrap">
+        <div class="bars" id="bars"></div>
+        <svg id="overlay"></svg>
+      </div>
+      <div class="legend">
+        <span><i class="l-blue"></i>在栈中（候选左端点）</span>
+        <span><i class="l-orange"></i>当前扫描位置</span>
+        <span><i class="l-green"></i>刚弹出的下标 / 最优对端点</span>
+        <span style="color:#4ade80">━━ 结算出的坡（i → j）</span>
+      </div>
+    </div>
+    <div class="stage-bottom">
+      <div class="panel">
+        <h3>单调栈（存下标，值严格递减）</h3>
+        <div class="stack-box" id="stackBox"></div>
+        <div class="stack-cap">上：栈顶（r-1） · 下：栈底（stack[0]）</div>
+      </div>
+      <div class="ans-panel">
+        <h3 style="margin:0;">当前答案 ans</h3>
+        <div class="ans-num" id="ansVal">0</div>
+        <div class="pair-note" id="pairNote"></div>
+      </div>
+    </div>
+  </section>
+
+  <aside class="side">
+    <div class="panel code-panel">
+      <h3>算法代码</h3>
+      <pre id="code"></pre>
+    </div>
+    <div class="panel desc-panel">
+      <h3>当前步骤</h3>
+      <p id="desc"></p>
+    </div>
+  </aside>
+</div>
+
+<div class="controls panel">
+  <button id="btnReset" title="回到第一步">⏮ 重置</button>
+  <button id="btnPrev">◀ 上一步</button>
+  <button id="btnPlay" class="primary">▶ 播放</button>
+  <button id="btnNext">下一步 ▶</button>
+  <button id="btnEnd" title="跳到最后一步">⏭ 到结尾</button>
+  <span class="step-ind" id="stepInd"></span>
+  <label class="speed">速度
+    <select id="speed">
+      <option value="0.6">0.6x（慢）</option>
+      <option value="1" selected>1x</option>
+      <option value="1.6">1.6x</option>
+      <option value="2.5">2.5x（快）</option>
+    </select>
+  </label>
+  <label class="custom-arr">自定义数组
+    <input id="arrInput" value="6,0,8,2,1,5">
+  </label>
+  <button id="btnGen">生成动画</button>
+</div>
+
+<div class="panel log-panel">
+  <h3>执行日志</h3>
+  <ol id="log"></ol>
+</div>
+
+<footer>
+  时间复杂度 O(n)：每个下标最多入栈一次、出栈一次 · 空间复杂度 O(n)<br>
+  操作提示：← 上一步 · → 下一步 · 空格 播放/暂停
+</footer>
+
+<script>
+const CODE = [
+  'r = 1;                  <span class="cm">// 0位置先入栈</span>',
+  'for (int i = 1; i &lt; n; i++) {',
+  '    if (arr[stack[r-1]] &gt; arr[i])',
+  '        stack[r++] = i; <span class="cm">// 严格更小才入栈</span>',
+  '}',
+  'int ans = 0;',
+  'for (int j = n-1; j &gt;= 0; j--) {',
+  '    while (r &gt; 0 &amp;&amp; arr[stack[r-1]] &lt;= arr[j]) {',
+  '        ans = max(ans, j - stack[--r]); <span class="cm">// 结算</span>',
+  '    }',
+  '}',
+  'return ans;'
+];
+
+let arr = [6,0,8,2,1,5];
+let steps = [];
+let cur = 0;
+let playing = false;
+let timer = null;
+
+function genSteps(a){
+  const n = a.length;
+  const st = [];
+  const out = [];
+  let ans = 0;
+  let pairs = [];
+  let bestPair = null;
+  const snap = (o) => out.push(Object.assign({
+    phase:1, desc:'', line:1, cur:-1, stack:st.slice(), ans,
+    pair:null, pairs:pairs.slice(), bestPair, popped:null
+  }, o));
+
+  st.push(0);
+  snap({phase:1, line:1, cur:0,
+    desc:'初始化：r = 1，相当于下标 0 已经入栈（这是代码里的小技巧，省去特判）。栈内存下标，对应的值将保持严格递减。'});
+
+  for(let i = 1; i < n; i++){
+    const top = st[st.length-1];
+    if(a[top] > a[i]){
+      st.push(i);
+      snap({phase:1, line:4, cur:i,
+        desc:`i=${i}：arr[${i}] = ${a[i]} < 栈顶值 ${a[top]} → 入栈。留在栈里的都是「严格前缀最小值」位置——它们才有资格当左端点。`});
+    }else{
+      snap({phase:1, line:3, cur:i,
+        desc:`i=${i}：arr[${i}] = ${a[i]} ≥ 栈顶值 ${a[top]} → 跳过。它当左端点不如栈里更靠左、值更小的候选（被支配），不入栈。`});
+    }
+  }
+
+  for(let j = n-1; j >= 0; j--){
+    if(st.length === 0){
+      snap({phase:2, line:8, cur:j,
+        desc:`j=${j}：栈已空，所有候选左端点都已结算完，j 直接左移。`});
+      continue;
+    }
+    let poppedAny = false;
+    while(st.length > 0){
+      const ti = st[st.length-1];
+      if(a[ti] <= a[j]){
+        st.pop();
+        const w = j - ti;
+        const improved = w > ans;
+        if(improved){ ans = w; bestPair = {i:ti, j, w}; }
+        pairs.push({i:ti, j, w});
+        poppedAny = true;
+        snap({phase:2, line:9, cur:j, popped:ti, pair:{i:ti, j, w},
+          desc:`j=${j}：栈顶 arr[${ti}] = ${a[ti]} ≤ arr[${j}] = ${a[j]} → 弹出下标 ${ti}，结算坡 (${ti}, ${j})，宽度 ${j} − ${ti} = ${w}${improved ? `，ans 更新为 ${ans}！` : `（不超过当前 ans，保持 ${ans}）`}。弹出即可丢弃：更左的 j 只会让宽度更小。`});
+      }else break;
+    }
+    if(!poppedAny){
+      const top = st[st.length-1];
+      snap({phase:2, line:8, cur:j,
+        desc:`j=${j}：栈顶值 ${a[top]} > arr[${j}] = ${a[j]}，配不成对（条件 A[i] ≤ A[j] 不满足），停止弹出，j 左移。`});
+    }
+  }
+
+  snap({phase:0, line:12, ans, bestPair,
+    desc:`扫描结束：所有候选结算完毕，最大宽度坡 ans = ${ans}${ans > 0 ? `，对应图中绿色连线 (i=${bestPair.i}, j=${bestPair.j})。` : '（数组严格递减，不存在坡）。'}`});
+  return out;
+}
+
+const barsEl = document.getElementById('bars');
+const stackBox = document.getElementById('stackBox');
+const codeEl = document.getElementById('code');
+const logEl = document.getElementById('log');
+const descEl = document.getElementById('desc');
+const ansEl = document.getElementById('ansVal');
+const pairNote = document.getElementById('pairNote');
+const phaseBadge = document.getElementById('phaseBadge');
+const stepInd = document.getElementById('stepInd');
+
+function drawArcs(s){
+  const svg = document.getElementById('overlay');
+  svg.innerHTML = '';
+  const wrap = document.getElementById('arrayWrap');
+  const wr = wrap.getBoundingClientRect();
+  if(wr.width === 0) return;
+  svg.setAttribute('viewBox', `0 0 ${wr.width} ${wr.height}`);
+  const cells = barsEl.children;
+  const pts = [];
+  for(let idx = 0; idx < cells.length; idx++){
+    const r = cells[idx].getBoundingClientRect();
+    pts[idx] = { x:r.left - wr.left + r.width/2, y:r.top - wr.top - 2 };
+  }
+  const draw = (p, bright) => {
+    const A = pts[p.i], B = pts[p.j];
+    if(!A || !B) return;
+    const midx = (A.x + B.x) / 2;
+    const top = Math.min(A.y, B.y) - (bright ? 40 : 16);
+    const path = document.createElementNS('http://www.w3.org/2000/svg','path');
+    path.setAttribute('d', `M ${A.x} ${A.y} Q ${midx} ${top} ${B.x} ${B.y}`);
+    path.setAttribute('fill','none');
+    path.setAttribute('stroke', bright ? '#4ade80' : 'rgba(74,222,128,.28)');
+    path.setAttribute('stroke-width', bright ? '2.5' : '1.5');
+    if(!bright) path.setAttribute('stroke-dasharray','4 4');
+    svg.appendChild(path);
+    if(bright){
+      const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+      t.setAttribute('x', midx); t.setAttribute('y', top - 6);
+      t.setAttribute('text-anchor','middle'); t.setAttribute('fill','#4ade80');
+      t.setAttribute('font-size','13'); t.setAttribute('font-weight','700');
+      t.textContent = `宽度 ${p.j}−${p.i} = ${p.w}`;
+      svg.appendChild(t);
+    }
+  };
+  const faints = s.pair ? s.pairs.slice(0,-1) : s.pairs;
+  faints.forEach(p => draw(p, false));
+  if(s.pair) draw(s.pair, true);
+}
+
+function render(k){
+  const s = steps[k];
+  // 柱状图
+  barsEl.innerHTML = '';
+  const maxV = Math.max(...arr, 1);
+  arr.forEach((v, idx) => {
+    const cell = document.createElement('div'); cell.className = 'bar-cell';
+    const val = document.createElement('div'); val.className = 'bar-val'; val.textContent = v;
+    const bar = document.createElement('div'); bar.className = 'bar';
+    bar.style.height = (24 + (v/maxV)*158) + 'px';
+    if(s.stack.includes(idx)) bar.classList.add('in-stack');
+    if(idx === s.cur) bar.classList.add('cur');
+    if(idx === s.popped) bar.classList.add('popped');
+    if(s.pair && (idx === s.pair.i || idx === s.pair.j)) bar.classList.add('pair-end');
+    const idxEl = document.createElement('div'); idxEl.className = 'bar-idx'; idxEl.textContent = idx;
+    cell.append(val, bar, idxEl);
+    barsEl.append(cell);
+  });
+  requestAnimationFrame(() => drawArcs(s));
+
+  // 栈
+  stackBox.innerHTML = '';
+  if(s.stack.length === 0){
+    stackBox.innerHTML = '<div class="stk-empty">（栈空）</div>';
+  }else{
+    s.stack.forEach((idx, pos) => {
+      const c = document.createElement('div'); c.className = 'stk-cell' + (pos === s.stack.length-1 ? ' top' : '');
+      const tag = pos === s.stack.length-1 ? '<span class="stk-tag">栈顶</span>' : '';
+      c.innerHTML = `${tag}下标 ${idx}<b>${arr[idx]}</b>`;
+      stackBox.append(c);
+    });
+  }
+
+  // 答案
+  ansEl.textContent = s.ans;
+  pairNote.textContent = s.bestPair ? `最优对 (i=${s.bestPair.i}, j=${s.bestPair.j}) 宽度 ${s.bestPair.w}` : '暂无配对';
+
+  // 阶段徽章
+  const badge = {1:['phase-1','阶段一 · 建栈（从左到右，只留严格前缀最小值）'],
+                 2:['phase-2','阶段二 · 结算（j 从右往左，栈顶能配对就弹出）'],
+                 0:['phase-0','完成 ✔']}[s.phase];
+  phaseBadge.className = 'phase-badge ' + badge[0];
+  phaseBadge.textContent = badge[1];
+
+  // 代码高亮
+  codeEl.innerHTML = CODE.map((l, i) => `<div class="cl${i === s.line-1 ? ' on' : ''}">${l}</div>`).join('');
+
+  // 说明 & 日志 & 进度
+  descEl.textContent = s.desc;
+  [...logEl.children].forEach((li, i) => li.classList.toggle('on', i === k));
+  const onLi = logEl.children[k];
+  if(onLi) onLi.scrollIntoView({block:'nearest'});
+  stepInd.textContent = `步骤 ${k+1} / ${steps.length}`;
+  document.getElementById('btnPrev').disabled = (k === 0);
+  document.getElementById('btnNext').disabled = (k === steps.length-1);
+}
+
+function buildLog(){
+  logEl.innerHTML = '';
+  steps.forEach((s, i) => {
+    const li = document.createElement('li');
+    li.innerHTML = `<span class="no">#${String(i).padStart(2,'0')}</span>${s.desc}`;
+    logEl.append(li);
+  });
+}
+
+function speedVal(){ return parseFloat(document.getElementById('speed').value); }
+function stopPlay(){ playing = false; clearInterval(timer); document.getElementById('btnPlay').textContent = '▶ 播放'; }
+function next(){ if(cur < steps.length-1){ cur++; render(cur); } else stopPlay(); }
+function prev(){ if(cur > 0){ cur--; render(cur); } }
+function play(){
+  if(playing) return;
+  if(cur >= steps.length-1){ cur = 0; render(0); }
+  playing = true;
+  document.getElementById('btnPlay').textContent = '⏸ 暂停';
+  timer = setInterval(next, 1500 / speedVal());
+}
+
+function init(){
+  steps = genSteps(arr);
+  buildLog();
+  cur = 0;
+  stopPlay();
+  render(0);
+}
+
+document.getElementById('btnPlay').onclick = () => playing ? stopPlay() : play();
+document.getElementById('btnNext').onclick = () => { stopPlay(); next(); };
+document.getElementById('btnPrev').onclick = () => { stopPlay(); prev(); };
+document.getElementById('btnReset').onclick = () => { stopPlay(); cur = 0; render(0); };
+document.getElementById('btnEnd').onclick = () => { stopPlay(); cur = steps.length-1; render(cur); };
+document.getElementById('speed').onchange = () => { if(playing){ stopPlay(); play(); } };
+document.getElementById('btnGen').onclick = () => {
+  const vals = document.getElementById('arrInput').value
+    .split(/[\s,，]+/).filter(x => x !== '').map(Number).filter(v => Number.isFinite(v));
+  if(vals.length < 2){ alert('请至少输入 2 个整数（用逗号分隔）'); return; }
+  if(vals.length > 12){ alert('最多 12 个元素，已截断'); }
+  arr = vals.slice(0, 12);
+  init();
+};
+document.addEventListener('keydown', e => {
+  if(e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT') return;
+  if(e.key === 'ArrowRight'){ stopPlay(); next(); }
+  else if(e.key === 'ArrowLeft'){ stopPlay(); prev(); }
+  else if(e.key === ' '){ e.preventDefault(); playing ? stopPlay() : play(); }
+});
+window.addEventListener('resize', () => render(cur));
+
+init();
+</script>
+</body>
+</html>
