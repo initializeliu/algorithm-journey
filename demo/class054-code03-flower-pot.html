@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>接落水的最小花盆 · 双单调队列滑窗演示动画</title>
+<style>
+  :root{
+    --bg:#0b1220; --panel:#151f33; --panel2:#0f1829; --border:#2a3b58;
+    --text:#e2e8f0; --muted:#94a3b8; --dim:#64748b;
+    --blue:#38bdf8; --blueDeep:#2563eb; --orange:#fb923c; --green:#4ade80;
+    --purple:#a78bfa; --red:#f87171; --gold:#fbbf24;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:
+      radial-gradient(900px 420px at 12% -8%, rgba(56,189,248,.10), transparent 60%),
+      radial-gradient(800px 420px at 95% 0%, rgba(167,139,250,.08), transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:"Segoe UI","Microsoft YaHei",sans-serif;
+    padding:18px 22px 46px; min-height:100vh;
+  }
+  header{margin-bottom:10px}
+  h1{font-size:21px}
+  h1 .tag{font-size:12px;color:var(--muted);font-weight:normal;border:1px solid var(--border);border-radius:7px;padding:2px 9px;margin-left:9px;vertical-align:2px}
+  h1 .sub{font-size:12.5px;color:var(--muted);font-weight:normal;display:block;margin-top:4px;line-height:1.7}
+  .panel{background:var(--panel);border:1px solid var(--border);border-radius:14px;padding:13px 15px;box-shadow:0 6px 24px rgba(2,8,20,.35)}
+  .panel h3{font-size:12.5px;color:var(--muted);font-weight:700;margin-bottom:9px;letter-spacing:1px}
+  .muted{color:var(--muted)} .dim{color:var(--dim)}
+  button{background:#25334d;color:var(--text);border:1px solid #3b4f6b;padding:8px 15px;border-radius:9px;font-size:13px;cursor:pointer;transition:all .15s}
+  button:hover{background:#31456a;border-color:#4d678c}
+  button:disabled{opacity:.35;cursor:not-allowed}
+  button.primary{background:var(--blueDeep);border-color:#3b82f6;font-weight:600}
+  button.primary:hover{background:#2f66e0}
+  select,input[type=number],input[type=text]{
+    background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:8px;padding:7px 10px;font-size:13px;
+  }
+
+  .toolbar{display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-bottom:12px}
+  .toolbar label{font-size:13px;color:var(--muted)}
+  .toolbar .info{font-size:12.5px;color:var(--dim);font-family:Consolas,monospace}
+  #customBox{width:100%;margin-top:6px;display:flex;gap:9px;flex-wrap:wrap;align-items:flex-start}
+  #customBox textarea{flex:1;min-width:260px;height:76px;background:var(--panel2);color:var(--text);border:1px solid var(--border);border-radius:9px;padding:8px 10px;font-family:Consolas,monospace;font-size:12.5px;line-height:1.7;resize:vertical}
+  #customBox .cbtns{display:flex;flex-direction:column;gap:8px}
+  #customBox .hintc{width:100%;font-size:11.5px;color:var(--dim)}
+
+  .tabs{display:flex;gap:8px;margin:12px 0 0}
+  .tab{background:#131c2e;border:1px solid var(--border);border-bottom:none;border-radius:10px 10px 0 0;padding:10px 18px;font-size:13.5px;color:var(--muted);cursor:pointer;transition:all .15s}
+  .tab.on{background:var(--panel);color:var(--text);font-weight:700;box-shadow:0 -4px 14px rgba(56,189,248,.12)}
+  .tabbody{border-radius:0 14px 14px 14px}
+
+  /* ============ 模式 A：物理沙盘 ============ */
+  .a-grid{display:grid;grid-template-columns:minmax(430px,1fr) 320px;gap:12px}
+  @media (max-width:1000px){.a-grid{grid-template-columns:1fr}}
+  .a-main .hint{font-size:12px;color:var(--dim);line-height:1.8;margin-bottom:8px}
+  #scene{position:relative;height:336px;border-radius:10px;background:linear-gradient(180deg,#16233f 0%,#0e1a2e 78%,#0a1526 100%);overflow:hidden;user-select:none}
+  .ground{position:absolute;left:0;right:0;bottom:0;height:38px;background:linear-gradient(180deg,#1f3352,#152339);border-top:2px solid #3d5a86}
+  .gtick{position:absolute;bottom:0;width:1px;height:7px;background:#3d5a86}
+  .gtick span{position:absolute;bottom:9px;left:50%;transform:translateX(-50%);font-size:9.5px;color:var(--dim);font-family:Consolas,monospace}
+  .drop{position:absolute;width:15px;height:15px;margin-left:-7.5px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#7dd3fc,#0ea5e9 70%);
+    box-shadow:0 0 10px rgba(56,189,248,.55);z-index:3}
+  .drop .dl{position:absolute;top:17px;left:50%;transform:translateX(-50%);font-size:10px;color:#8fb6d9;font-family:Consolas,monospace;white-space:nowrap}
+  .drop.landed{opacity:.30}
+  .drop.caughtc{box-shadow:0 0 12px rgba(74,222,128,.75);opacity:1}
+  .pot{position:absolute;bottom:38px;height:30px;background:linear-gradient(180deg,rgba(245,158,11,.30),rgba(194,97,10,.55));
+    border:2px solid var(--orange);border-radius:5px 5px 9px 9px;cursor:grab;box-shadow:0 0 16px rgba(251,146,60,.35);z-index:4}
+  .pot.drag{cursor:grabbing;box-shadow:0 0 24px rgba(251,146,60,.6)}
+  .pot .pw{position:absolute;top:-24px;left:50%;transform:translateX(-50%);font-size:11px;color:var(--orange);font-family:Consolas,monospace;white-space:nowrap;font-weight:700}
+  .pot .hd{position:absolute;top:-3px;width:10px;height:34px;cursor:ew-resize;background:rgba(251,146,60,.30);border-radius:3px}
+  .pot .hd.l{left:-5px}.pot .hd.r{right:-5px}
+  .chip{position:absolute;bottom:44px;transform:translateX(-50%);font-size:11px;font-family:Consolas,monospace;padding:2px 8px;border-radius:7px;border:1px solid;white-space:nowrap;z-index:5}
+  .chip.ok{color:var(--green);border-color:#2f5a44;background:rgba(74,222,128,.13)}
+  .chip.no{color:var(--dim);border-color:#3b4a5f;background:rgba(100,116,139,.10)}
+  .sblock{background:var(--panel2);border:1px solid var(--border);border-radius:11px;padding:11px 12px;margin-bottom:10px}
+  .sblock h3{font-size:12px;color:var(--muted);font-weight:700;margin-bottom:9px;letter-spacing:1px}
+  .tline{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:8px;font-size:13px}
+  .tline:last-child{margin-bottom:0}
+  .tline .mono{font-family:Consolas,monospace;font-size:13.5px}
+  .tline input[type=range]{flex:1;accent-color:#fb923c}
+  .vgrid{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+  .vc{background:#101a2c;border:1px solid var(--border);border-radius:9px;padding:7px 9px}
+  .vc span{display:block;font-size:10.5px;color:var(--dim);margin-bottom:3px}
+  .vc b{font-family:Consolas,monospace;font-size:14.5px;font-weight:800}
+  .vc.big{grid-column:1/3}
+  .vc.big b{font-size:17px;color:var(--blue)}
+  .vc.pass b{color:var(--green)} .vc.fail b{color:var(--red)}
+
+  /* ============ 模式 B：算法动画 ============ */
+  .cards{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:12px 4px 2px}
+  .dc{width:76px;text-align:center;border-radius:9px;border:1.5px solid var(--border);background:var(--panel2);padding:6px 2px 4px;transition:all .25s;position:relative}
+  .dc .i{font-size:9.5px;color:var(--dim);font-family:Consolas,monospace}
+  .dc .xv{font-family:Consolas,monospace;font-size:12px;color:var(--muted)}
+  .dc .yv{font-family:Consolas,monospace;font-size:13px;color:var(--purple);font-weight:800}
+  .dc.inw{border-color:var(--blue);background:rgba(56,189,248,.10);box-shadow:0 0 10px rgba(56,189,248,.14)}
+  .dc.lout{opacity:.28}
+  .dc.pl{outline:2.5px solid var(--green);outline-offset:1px}
+  .dc.pr{outline:2px dashed var(--gold);outline-offset:1px}
+  .dc .qm,.dc .qn{position:absolute;top:-9px;font-size:8.5px;border-radius:5px;padding:1px 4px;font-family:Consolas,monospace;z-index:2}
+  .dc .qm{left:-4px;background:var(--blueDeep);color:#cfe8ff}
+  .dc .qn{right:-4px;background:#7c3aed;color:#e9d8ff}
+  .okbar{display:flex;gap:9px;align-items:center;justify-content:center;flex-wrap:wrap;padding:9px 8px;margin-top:11px;border-radius:10px;background:var(--panel2);border:1px solid var(--border)}
+  .rs-lab{font-size:11.5px;color:var(--muted)}
+  .okv{font-family:Consolas,monospace;font-size:15px;font-weight:800}
+  .okbadge{padding:3px 13px;border-radius:8px;font-weight:700;font-size:12.5px;border:1px solid;min-width:58px;text-align:center}
+  .okbadge.yes{color:var(--green);border-color:var(--green);background:rgba(74,222,128,.12)}
+  .okbadge.no{color:var(--red);border-color:#5b2f2f;background:rgba(248,113,113,.08)}
+  .qwrap{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:11px}
+  @media (max-width:1000px){.qwrap{grid-template-columns:1fr}}
+  .qblock{background:var(--panel2);border:1px dashed #3b5075;border-radius:11px;padding:9px 10px 7px;min-height:84px}
+  .qblock h3{font-size:11px;color:var(--muted);margin-bottom:11px;font-family:Consolas,monospace;letter-spacing:0}
+  .qrow{display:flex;gap:7px;align-items:center;flex-wrap:wrap;min-height:46px}
+  .qc{min-width:58px;text-align:center;border-radius:8px;padding:4px 8px;font-family:Consolas,monospace;border:1.5px solid;background:var(--panel2);position:relative;transition:all .25s}
+  .qc .qi{font-size:9.5px;color:var(--dim);display:block}
+  .qc .qv{font-size:14px;font-weight:800;display:block}
+  .qc.maxc{border-color:#60a5fa;color:#bfdbfe;background:rgba(59,130,246,.12)}
+  .qc.minc{border-color:var(--purple);color:#ddd0ff;background:rgba(124,58,237,.12)}
+  .qc.head::before{content:'队头';position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-size:9px;color:var(--gold);font-weight:700}
+  .qempty{color:var(--dim);font-size:12px}
+  .settle-strip{display:flex;align-items:center;gap:9px;margin-top:11px;flex-wrap:wrap}
+  .srow{display:flex;gap:7px;flex-wrap:wrap}
+  .sc{font-family:Consolas,monospace;font-size:13px;font-weight:800;padding:4px 11px;border-radius:8px;border:1px solid var(--border);color:var(--muted);background:var(--panel2)}
+  .sc.best{color:var(--green);border-color:#2f5a44;background:rgba(74,222,128,.12);animation:bump2 .5s ease}
+  .sc.fin{color:var(--gold);border-color:#6b5a20;background:rgba(251,191,36,.10)}
+  @keyframes bump2{0%{transform:scale(1)}40%{transform:scale(1.09)}100%{transform:scale(1)}}
+  #miniScene{position:relative;height:74px;margin-top:11px;border-radius:10px;background:#0d1729;border:1px solid #1f3049;overflow:hidden}
+  .ms-ground{position:absolute;left:0;right:0;bottom:0;height:16px;background:linear-gradient(180deg,#1c2f4c,#132238);border-top:1.5px solid #33517c}
+  .ms-drop{position:absolute;bottom:17px;width:9px;height:9px;margin-left:-4.5px;border-radius:50%;background:#38bdf8;opacity:.45;transition:all .25s}
+  .ms-drop.inw{opacity:1;box-shadow:0 0 9px rgba(56,189,248,.8);transform:scale(1.25)}
+  .ms-pot{position:absolute;bottom:16px;height:15px;background:rgba(251,146,60,.28);border:1.5px solid var(--orange);border-radius:3px;transition:all .25s}
+  .ms-pot.settled{background:rgba(74,222,128,.30);border-color:var(--green);box-shadow:0 0 14px rgba(74,222,128,.5)}
+  .ms-lab{position:absolute;top:5px;font-size:10px;color:var(--dim);font-family:Consolas,monospace}
+  .b-bottom{display:grid;grid-template-columns:minmax(330px,1.05fr) minmax(280px,1fr);gap:12px;margin-top:12px}
+  @media (max-width:1000px){.b-bottom{grid-template-columns:1fr}}
+  .code-panel pre{font-family:Consolas,"Courier New",monospace;font-size:12px;line-height:1.72;overflow-x:auto}
+  .cl{padding:0 8px;border-left:3px solid transparent;border-radius:4px;white-space:pre;color:#c3cfdf}
+  .cl.on{background:rgba(56,189,248,.15);border-left-color:var(--blue);color:#eef4fb}
+  .desc-panel{font-size:13.5px;line-height:1.95;min-height:84px;display:flex;flex-direction:column;gap:8px}
+  .kindchip{align-self:flex-start;font-size:11px;font-weight:800;font-family:Consolas,monospace;border-radius:7px;padding:2px 10px;border:1px solid}
+  .k-init{color:var(--gold);border-color:#6b5a20}
+  .k-check{color:var(--blue);border-color:#2c4f74}
+  .k-push{color:#cfe8ff;border-color:#3b82f6}
+  .k-settle{color:var(--green);border-color:#2f5a44}
+  .k-pop{color:var(--orange);border-color:#6b4a20}
+  .k-done{color:var(--purple);border-color:#4c3a74}
+  .controls{margin-top:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .step-ind{font-size:13px;color:var(--muted);font-family:Consolas,monospace}
+  .speed{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px;margin-left:auto}
+  .speed select{border-radius:7px;padding:6px 8px;font-size:13px}
+
+  /* ============ 底部知识卡 ============ */
+  .kv-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
+  @media (max-width:1000px){.kv-grid{grid-template-columns:1fr}}
+  .kv ol{padding-left:19px;font-size:13px;line-height:2.0}
+  .kv code{background:#1c2a44;border:1px solid #34486b;border-radius:5px;padding:1px 6px;font-family:Consolas,monospace;font-size:11.5px;color:#a5d8ff}
+  .kv table{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}
+  .kv th,.kv td{border:1px solid var(--border);padding:6px 9px;text-align:center}
+  .kv th{color:var(--muted);font-weight:700;background:#101a2c}
+  .kv td b{color:var(--gold)}
+  .kv .note{font-size:12px;color:var(--dim);line-height:1.9;margin-top:8px}
+  .ok{color:var(--green);font-weight:700}
+
+  #toast{position:fixed;left:50%;top:24px;transform:translateX(-50%) translateY(-14px);background:#1d2c47;border:1px solid #3b5a86;color:var(--text);padding:9px 20px;border-radius:10px;font-size:13.5px;opacity:0;pointer-events:none;transition:all .25s;z-index:99;box-shadow:0 8px 30px rgba(2,8,20,.5)}
+  #toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+</style>
+</head>
+<body>
+<header>
+  <h1>接落水的最小花盆 <span class="tag">洛谷 P2698 · class054 Code03 · 单调队列第三形态</span></h1>
+  <h1 class="sub">速度恒为 1 ⟹ 落地时刻 = 高度 y ⟹ 时间差 ≥ D ⟺ 接住水滴 max(y) − min(y) ≥ D &nbsp;·&nbsp; 花盆 ⟺ x 排序后的连续段，W = 段内 x 极差 &nbsp;·&nbsp; 边沿对齐也算接住</h1>
+</header>
+<div class="toolbar panel">
+  <label>数据</label>
+  <select id="presetSel"></select>
+  <span class="info" id="dataInfo"></span>
+  <button id="btnCustom">自定义数据…</button>
+  <div id="customBox" hidden>
+    <span class="hintc">每行一滴水「x y」（x、y 为 0~500 的整数，最多 40 滴），D 填右边输入框（≥1）</span>
+    <textarea id="custTxt" placeholder="0 10&#10;3 5&#10;6 12"></textarea>
+    <div class="cbtns">
+      <div class="tline"><span class="muted">D =</span> <input type="number" id="custD" min="1" max="1000" value="4" style="width:86px"></div>
+      <button id="btnLoadCust" class="primary">载入</button>
+    </div>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-m="A">物理沙盘 · 先把题看懂</button>
+  <button class="tab" data-m="B">算法动画 · 双单调队列滑窗</button>
+</div>
+
+<section id="modeA" class="panel tabbody">
+  <div class="a-grid">
+    <div class="a-main">
+      <div class="hint">水滴上标的就是它的<b>高度 y</b>——下落速度恒为 1，所以 <b>y 就是它的落地时刻</b>。拖动花盆<b>本体</b>挪位置、拖<b>两端小块</b>改宽度；点播放观察哪些水滴被接住、第一滴和最后一滴差多久。边沿对齐也算接住。</div>
+      <div id="scene"></div>
+    </div>
+    <div class="a-side">
+      <div class="sblock">
+        <h3>时间</h3>
+        <div class="tline"><span class="mono" id="tval" style="color:var(--blue);font-weight:800;min-width:96px">t = 0.0</span>
+          <button id="btnPlay" class="primary">▶ 播放</button>
+          <button id="btnReset">↺ 重置</button></div>
+        <div class="tline"><span class="muted">速度</span>
+          <select id="speedSel">
+            <option value="0.5">0.5x</option>
+            <option value="1" selected>1x</option>
+            <option value="2">2x</option>
+            <option value="4">4x</option>
+          </select>
+          <span class="dim" style="font-size:11px">每秒下落 speed 个单位</span></div>
+      </div>
+      <div class="sblock">
+        <h3>花盆</h3>
+        <div class="tline"><span class="mono" id="potInfo" style="color:var(--orange);font-weight:800">[0, 0] · W=0</span></div>
+        <div class="tline"><span class="muted">W</span><input type="range" id="potW" min="0" step="1" style="flex:1"><span class="mono" id="potWv">0</span></div>
+        <div class="tline"><button id="btnSolve" style="width:100%">算法帮我摆最优花盆</button></div>
+      </div>
+      <div class="sblock">
+        <h3>判定（随播放实时更新）</h3>
+        <div class="vgrid">
+          <div class="vc"><span>已接住</span><b id="vCaught">0 滴</b></div>
+          <div class="vc"><span>要求时间差 D</span><b id="vD">—</b></div>
+          <div class="vc"><span>第一滴落地（=min y）</span><b id="vFirst">—</b></div>
+          <div class="vc"><span>最后一滴落地（=max y）</span><b id="vLast">—</b></div>
+          <div class="vc big"><span>时间差 = max(y) − min(y)</span><b id="vDiff">—</b></div>
+          <div class="vc" id="vVerdictBox"><span>结论</span><b id="vVerdict">等待播放…</b></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="modeB" class="panel tabbody" style="display:none">
+  <div class="cards" id="cards"></div>
+  <div class="okbar">
+    <span class="rs-lab">窗口</span><span class="okv" id="bWin" style="color:var(--text)">[0, 0)</span>
+    <span class="rs-lab">max(y)</span><span class="okv" id="bMax" style="color:var(--blue)">—</span>
+    <span class="rs-lab">min(y)</span><span class="okv" id="bMin" style="color:var(--purple)">—</span>
+    <span class="rs-lab">差</span><span class="okv" id="bDiff">—</span>
+    <span class="rs-lab">≥ D ?</span><span id="bOk" class="okbadge">—</span>
+    <span class="rs-lab">当前最优 W</span><span class="okv" id="bAns" style="color:var(--gold)">∞</span>
+  </div>
+  <div class="qwrap">
+    <div class="qblock"><h3>maxDeque（存下标，队头 = 窗口内最大 y）</h3><div class="qrow" id="maxQRow"></div></div>
+    <div class="qblock"><h3>minDeque（存下标，队头 = 窗口内最小 y）</h3><div class="qrow" id="minQRow"></div></div>
+  </div>
+  <div class="settle-strip"><span class="rs-lab">结算记录</span><div class="srow" id="settleRow"></div></div>
+  <div id="miniScene"></div>
+  <div class="b-bottom">
+    <div class="code-panel"><pre id="codeBox"></pre></div>
+    <div class="desc-panel">
+      <div class="kindchip k-init" id="stepKind">READY</div>
+      <div id="stepDesc">点「▶ 下一步」开始。每一步对应课版代码的一行，左上角窗口/队列/最优值实时联动。</div>
+    </div>
+  </div>
+  <div class="controls">
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnNext" class="primary">▶ 下一步</button>
+    <button id="btnAuto">⏩ 自动播放</button>
+    <button id="btnBReset">↺ 重置</button>
+    <span class="step-ind" id="stepInd">步 0 / 0</span>
+    <span class="speed">速度
+      <select id="bSpeed">
+        <option value="1150">慢</option>
+        <option value="620" selected>中</option>
+        <option value="300">快</option>
+        <option value="110">极快</option>
+      </select>
+    </span>
+  </div>
+</section>
+
+<section class="panel kv-grid">
+  <div class="kv">
+    <h3>转化三步（题意 → 算法）</h3>
+    <ol>
+      <li>下落速度恒为 1 ⟹ 第 i 滴<b>落地时刻 = y_i</b>；「第一滴与最后一滴时间差 ≥ D」⟺ 接住的水滴 <code>max(y) − min(y) ≥ D</code></li>
+      <li>花盆是 x 轴上的区间，接住的恰是 x 落在其中的水滴 ⟺ <b>按 x 排序后的连续段</b>；宽度再压也只需贴住最左最右两滴 ⟹ <code>W = 段内 x 极差</code></li>
+      <li>窗口扩张 max 只增、min 只减 ⟹ <code>max−min</code> 单调不减 ⟹ 每个 l 存在<b>第一个达标 r</b>，两指针不回退，O(n log n)</li>
+    </ol>
+    <p class="note">结算宽度用 <code>arr[r-1][0] - arr[l][0]</code>：[l, r) 半开，r−1 是最后被接住的那滴。宽度可以为 0（x 相同的两滴，边沿对齐也算接住）。全程无达标段则输出 <b>-1</b>。</p>
+  </div>
+  <div class="kv">
+    <h3>与 Code02 三重镜像（同一副双队列）</h3>
+    <table>
+      <tr><th></th><th>Code02 · LC1438</th><th>Code03 · 本题</th></tr>
+      <tr><td>合法条件</td><td>max − min ≤ limit（别超）</td><td><b>max − min ≥ D（要够）</b></td></tr>
+      <tr><td>目标</td><td>最<b>长</b>（元素个数）</td><td><b>最窄（x 跨度）</b></td></tr>
+      <tr><td>ok 时机</td><td>先验后进（加了会破就不加）</td><td><b>先进后验（不加不可能达标）</b></td></tr>
+    </table>
+    <p class="note">Code02 的 ok 带着 number 预估「加它还合法吗」，不合法就不加，窗口永远干净；本题 push 无条件——窗口正处于「高度差不够」的非法态，<span class="ok">只有继续吞才可能翻身</span>，判在加之后。尾端值淘汰（老而小/老而大者死）与头端时间过期（队头 == l 才出队）两题完全同款。</p>
+  </div>
+</section>
+
+<div id="toast"></div>
+<script>
+"use strict";
+/* ================================================================
+ * 核心算法（与课版 Java compute/ok/push/pop 一一对应）
+ * solve 生成逐步快照供动画播放；brute 为独立暴力（对拍基准）
+ * ================================================================ */
+function solve(rawDrops, d){
+  const a = rawDrops.map(p => ({x: p.x, y: p.y})).sort((p, q) => p.x - q.x);
+  const n = a.length;
+  const maxDeq = [];   // 课版 maxDeque[maxh..maxt)：存下标，队头=窗口内最大y
+  const minDeq = [];   // 课版 minDeque[minh..mint)：存下标，队头=窗口内最小y
+  let ans = Infinity;
+  const steps = [];
+  const okNow = () => {
+    const maxy = maxDeq.length ? a[maxDeq[0]].y : 0;
+    const miny = minDeq.length ? a[minDeq[0]].y : 0;
+    return {maxy, miny, diff: maxy - miny, ok: maxy - miny >= d};
+  };
+  const snap = (kind, l, r, line, desc, extra) => {
+    steps.push(Object.assign({kind, l, r, line, desc,
+      maxq: maxDeq.slice(), minq: minDeq.slice(), ans, okv: okNow()}, extra || {}));
+  };
+  snap('init', 0, 0, 3, '按 x 从小到大排序（同 x 顺序随意）：' + a.map(p => `(${p.x},${p.y})`).join(' '));
+  for (let l = 0, r = 0; l < n; l++){
+    while (true){
+      const o = okNow();
+      if (o.ok){
+        snap('check-ok', l, r, 8,
+          `窗口 [${l},${r}) 高度差 ${o.maxy}−${o.miny} = ${o.diff} ≥ D=${d}，达标！够了，停止扩张`);
+        break;
+      }
+      if (r >= n){
+        snap('check-exhaust', l, r, 8,
+          `高度差 ${o.diff} < D=${d} 且 r 已到 n：从 l=${l} 出发永远凑不够，本轮跳过结算`);
+        break;
+      }
+      snap('check-expand', l, r, 8,
+        `高度差 ${o.diff} < D=${d}，还不够——把 r=${r} 吞进来（先进后验：不加不可能达标）`);
+      const evMax = [], evMin = [];
+      while (maxDeq.length && a[maxDeq[maxDeq.length - 1]].y <= a[r].y) evMax.push(maxDeq.pop());
+      maxDeq.push(r);
+      while (minDeq.length && a[minDeq[minDeq.length - 1]].y >= a[r].y) evMin.push(minDeq.pop());
+      minDeq.push(r);
+      const dm = evMax.length ? `，max 队弹掉 ${evMax.map(i => `#${i}(y=${a[i].y})`).join('、')}（老而小者死）` : '';
+      const dn = evMin.length ? `，min 队弹掉 ${evMin.map(i => `#${i}(y=${a[i].y})`).join('、')}（老而大者死）` : '';
+      snap('push', l, r + 1, 9,
+        `r=${r}(x=${a[r].x}, y=${a[r].y}) 进窗口：双队列各入队 #${r}${dm}${dn}`);
+      r++;
+    }
+    if (okNow().ok){
+      const width = a[r - 1].x - a[l].x;
+      const isNew = width < ans;
+      if (isNew) ans = width;
+      snap('settle', l, r, 13,
+        `结算：花盆摆在 [${a[l].x}, ${a[r - 1].x}]，W = ${a[r - 1].x} − ${a[l].x} = ${width}` +
+        (isNew ? '，刷新最优！' : '（不比当前最优小，不更新）'),
+        {width, isNew, potL: a[l].x, potR: a[r - 1].x});
+    }
+    const evM = maxDeq.length > 0 && maxDeq[0] === l;
+    const evN = minDeq.length > 0 && minDeq[0] === l;
+    if (evM) maxDeq.shift();
+    if (evN) minDeq.shift();
+    snap('pop', l + 1, r, 15,
+      `l=${l} 出窗：max 队头${evM ? `正是 #${l}，出队` : '不是它（早被值淘汰），不动'}；` +
+      `min 队头${evN ? `正是 #${l}，出队` : '不是它，不动'}`, {evM, evN, poppedL: l});
+  }
+  const finalAns = ans === Infinity ? -1 : ans;
+  snap('done', n, n, 17,
+    finalAns === -1
+      ? '全部扫完：没有任何花盆能让时间差 ≥ D，输出 -1'
+      : `全部扫完：最小花盆宽度 W = ${finalAns}`, {finalAns});
+  return {ans: finalAns, steps, sorted: a};
+}
+
+/* 独立暴力：枚举所有 [A,B] 端点取自水滴 x 坐标的区间（与滑窗逻辑无关） */
+function brute(drops, d){
+  const xs = [...new Set(drops.map(p => p.x))];
+  let best = Infinity;
+  for (const A of xs) for (const B of xs){
+    if (B < A) continue;
+    let maxy = -Infinity, miny = Infinity, cnt = 0;
+    for (const p of drops) if (p.x >= A && p.x <= B){
+      maxy = Math.max(maxy, p.y); miny = Math.min(miny, p.y); cnt++;
+    }
+    if (cnt && maxy - miny >= d) best = Math.min(best, B - A);
+  }
+  return best === Infinity ? -1 : best;
+}
+
+/* 最优花盆摆位（给物理沙盘「算法帮我摆」用，独立于 solve） */
+function bestPot(drops, d){
+  const xs = [...new Set(drops.map(p => p.x))];
+  let best = null;
+  for (const A of xs) for (const B of xs){
+    if (B < A) continue;
+    let maxy = -Infinity, miny = Infinity, cnt = 0;
+    for (const p of drops) if (p.x >= A && p.x <= B){
+      maxy = Math.max(maxy, p.y); miny = Math.min(miny, p.y); cnt++;
+    }
+    if (cnt && maxy - miny >= d){
+      const w = B - A;
+      if (!best || w < best.w) best = {w, A, B};
+    }
+  }
+  return best;
+}
+
+/* ===================== 课版代码面板 ===================== */
+const CODE = [
+'public static int compute() {',
+'    // 所有水滴根据x排序，谁小谁在前',
+'    Arrays.sort(arr, 0, n, (a, b) -> a[0] - b[0]);',
+'    maxh = maxt = minh = mint = 0;',
+'    int ans = Integer.MAX_VALUE;',
+'    for (int l = 0, r = 0; l < n; l++) {',
+'        // [l,r) : 水滴的编号，r 是还没进来的',
+'        while (!ok() && r < n) {   // 先进后验：不达标就继续吞',
+'            push(r++);',
+'        }',
+'        if (ok()) {',
+'            // 花盆宽度 = 最后被接住的 r-1 与 l 的 x 差',
+'            ans = Math.min(ans, arr[r - 1][0] - arr[l][0]);',
+'        }',
+'        pop(l);   // l 出窗：两个队列各查过期',
+'    }',
+'    return ans;',
+'}',
+'',
+'public static boolean ok() {   // 当前窗口 高度差 >= d ?',
+'    int max = maxh < maxt ? arr[maxDeque[maxh]][1] : 0;',
+'    int min = minh < mint ? arr[minDeque[minh]][1] : 0;',
+'    return max - min >= d;',
+'}',
+'',
+'public static void push(int r) {   // 尾端值淘汰：老而小/大者死',
+'    while (maxh < maxt && arr[maxDeque[maxt - 1]][1] <= arr[r][1]) { maxt--; }',
+'    maxDeque[maxt++] = r;',
+'    while (minh < mint && arr[minDeque[mint - 1]][1] >= arr[r][1]) { mint--; }',
+'    minDeque[mint++] = r;',
+'}',
+'',
+'public static void pop(int l) {   // 头端时间过期：队头==l 才出队',
+'    if (maxh < maxt && maxDeque[maxh] == l) { maxh++; }',
+'    if (minh < mint && minDeque[minh] == l) { minh++; }',
+'}'
+];
+
+/* ===================== 数据与全局状态 ===================== */
+const PRESETS = [
+  {name:'检查题 · 3 滴（D=4）', d:4,
+   drops:[{x:0,y:10},{x:3,y:5},{x:6,y:12}],
+   note:'讲解同款：手推 l=0 / l=1 两轮，答案是 3'},
+  {name:'七滴混战（D=7）', d:7,
+   drops:[{x:1,y:4},{x:2,y:10},{x:5,y:1},{x:7,y:8},{x:8,y:8},{x:10,y:2},{x:12,y:9}],
+   note:'最优花盆非常窄——留意 (10,2) 与 (12,9) 这对'},
+  {name:'等高无解（D=3）', d:3,
+   drops:[{x:0,y:5},{x:2,y:5},{x:4,y:5},{x:6,y:5}],
+   note:'高度全相同 → 任何段高度差恒 0 → 输出 -1'}
+];
+
+const state = {drops:[], d:4, solveRes:null};
+
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast._tm);
+  toast._tm = setTimeout(() => t.classList.remove('show'), 2600);
+}
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;'); }
+
+function loadData(drops, d, infoNote){
+  state.drops = drops; state.d = d;
+  $('dataInfo').textContent = `${drops.length} 滴 · D=${d}` + (infoNote ? ' · ' + infoNote : '');
+  $('vD').textContent = d;
+  rebuildA();
+  state.solveRes = solve(drops, d);
+  resetB();
+}
+/* ===================== 模式 A：物理沙盘 ===================== */
+const A = {t:0, playing:false, speed:1, pot:{L:0, W:1}, scale:null, landed:[], stale:false};
+
+function pxOf(x){ const s = A.scale; return s.padX + (x - s.xmin) * s.pxPerX; }
+function topOfH(h){ const s = A.scale; return s.groundTop - h * s.pxPerY - 15; }
+function tMaxA(){ return Math.max(0, ...state.drops.map(p => p.y)); }
+
+function buildA(){
+  const scene = $('scene');
+  scene.innerHTML = '';
+  const ds = state.drops;
+  const xs = ds.map(p => p.x), ys = ds.map(p => p.y);
+  const xmin = Math.min(...xs), xmax = Math.max(...xs), ymax = Math.max(...ys);
+  const W = scene.clientWidth || 700, H = 336;
+  const padX = 48, groundH = 38, topPad = 26;
+  const spanX = (xmax - xmin) || 1;
+  const usableH = H - groundH - topPad;
+  A.scale = {xmin, xmax, padX, groundTop: H - groundH,
+    pxPerX: (W - 2 * padX) / spanX, pxPerY: usableH / (ymax || 1)};
+  const g = document.createElement('div'); g.className = 'ground'; scene.appendChild(g);
+  const step = spanX <= 16 ? 1 : (spanX <= 40 ? 5 : 10);
+  for (let v = Math.ceil(xmin / step) * step; v <= xmax; v += step){
+    const tk = document.createElement('div'); tk.className = 'gtick';
+    tk.style.left = pxOf(v) + 'px';
+    tk.innerHTML = `<span>${v}</span>`;
+    scene.appendChild(tk);
+  }
+  A.dropEls = ds.map(p => {
+    const el = document.createElement('div'); el.className = 'drop';
+    el.style.left = pxOf(p.x) + 'px';
+    el.innerHTML = `<span class="dl">y=${p.y}</span>`;
+    scene.appendChild(el); return el;
+  });
+  A.potEl = document.createElement('div'); A.potEl.className = 'pot';
+  A.potEl.innerHTML = '<span class="pw"></span><span class="hd l"></span><span class="hd r"></span>';
+  scene.appendChild(A.potEl);
+  bindPotDrag();
+  A.pot = {L: xmin, W: Math.max(1, Math.round(spanX / 3))};
+  $('potW').max = spanX;
+  resetA();
+  renderPot();
+}
+
+function renderPot(){
+  const p = A.pot, s = A.scale;
+  const L = pxOf(p.L), R = pxOf(p.L + p.W);
+  A.potEl.style.left = L + 'px';
+  A.potEl.style.width = Math.max(4, R - L) + 'px';
+  A.potEl.querySelector('.pw').textContent = `[${p.L}, ${p.L + p.W}] · W=${p.W}`;
+  $('potInfo').textContent = `[${p.L}, ${p.L + p.W}] · W=${p.W}`;
+  $('potWv').textContent = p.W;
+  $('potW').value = p.W;
+}
+
+function resetA(){
+  A.t = 0; A.playing = false; A.landed = [];
+  A.dropEls.forEach((el, i) => {
+    el.classList.remove('landed', 'caughtc');
+    el.style.top = topOfH(state.drops[i].y) + 'px';
+  });
+  document.querySelectorAll('#scene .chip').forEach(c => c.remove());
+  $('btnPlay').textContent = '▶ 播放';
+  updateVerdict();
+}
+
+function playA(){
+  if (A.t >= tMaxA() - 0.01) resetA();
+  A.playing = !A.playing;
+  $('btnPlay').textContent = A.playing ? '⏸ 暂停' : '▶ 播放';
+}
+
+function landDrop(i, p){
+  const el = A.dropEls[i];
+  el.style.top = topOfH(0) + 'px';
+  const caught = p.x >= A.pot.L && p.x <= A.pot.L + A.pot.W;   // 边沿对齐也算接住
+  el.classList.add('landed');
+  if (caught) el.classList.add('caughtc');
+  const chip = document.createElement('div');
+  chip.className = 'chip ' + (caught ? 'ok' : 'no');
+  chip.style.left = pxOf(p.x) + 'px';
+  chip.textContent = caught ? `t=${p.y} ✓接住` : `t=${p.y} ✗落地`;
+  $('scene').appendChild(chip);
+  updateVerdict();
+  return {x: p.x, y: p.y, caught};
+}
+
+function updateVerdict(){
+  const caught = state.drops.filter((p, i) => A.landed[i] && A.landed[i].caught);
+  $('vCaught').textContent = caught.length + ' 滴';
+  if (caught.length){
+    const t1 = Math.min(...caught.map(p => p.y)), t2 = Math.max(...caught.map(p => p.y));
+    $('vFirst').textContent = 't=' + t1;
+    $('vLast').textContent = 't=' + t2;
+    $('vDiff').textContent = `${t2} − ${t1} = ${t2 - t1}`;
+    const pass = t2 - t1 >= state.d;
+    $('vVerdict').textContent = pass ? `✓ 达标（${t2 - t1} ≥ ${state.d}）` : `✗ 不达标（${t2 - t1} < ${state.d}）`;
+    $('vVerdictBox').className = 'vc ' + (pass ? 'pass' : 'fail');
+  } else {
+    $('vFirst').textContent = '—'; $('vLast').textContent = '—'; $('vDiff').textContent = '—';
+    const any = state.drops.some((p, i) => A.landed[i]);
+    $('vVerdict').textContent = any ? '一滴都没接住' : '等待播放…';
+    $('vVerdictBox').className = 'vc';
+  }
+}
+
+function tick(ts){
+  if (A.lastTs == null) A.lastTs = ts;
+  const dt = Math.min(0.05, (ts - A.lastTs) / 1000);
+  A.lastTs = ts;
+  if (A.playing){
+    A.t += dt * A.speed;
+    const tm = tMaxA();
+    if (A.t >= tm){
+      A.t = tm; A.playing = false;
+      $('btnPlay').textContent = '▶ 播放';
+    }
+  }
+  state.drops.forEach((p, i) => {
+    if (A.landed[i]) return;
+    if (A.t >= p.y){
+      A.landed[i] = landDrop(i, p);
+    } else {
+      A.dropEls[i].style.top = topOfH(p.y - A.t) + 'px';
+    }
+  });
+  $('tval').textContent = `t = ${A.t.toFixed(1)} / ${tMaxA().toFixed(0)}`;
+  requestAnimationFrame(tick);
+}
+
+function bindPotDrag(){
+  const el = A.potEl;
+  let mode = null, startX = 0, startL = 0, startW = 0;
+  const down = (m, e) => {
+    mode = m; startX = e.clientX; startL = A.pot.L; startW = A.pot.W;
+    el.classList.add('drag'); e.preventDefault();
+  };
+  el.addEventListener('mousedown', e => {
+    if (e.target.classList.contains('hd')) return;
+    down('move', e);
+  });
+  el.querySelector('.hd.l').addEventListener('mousedown', e => down('left', e));
+  el.querySelector('.hd.r').addEventListener('mousedown', e => down('right', e));
+  document.addEventListener('mousemove', e => {
+    if (!mode) return;
+    const dx = (e.clientX - startX) / A.scale.pxPerX;
+    const s = A.scale;
+    if (mode === 'move'){
+      A.pot.L = Math.round(Math.min(Math.max(startL + dx, s.xmin), s.xmax - A.pot.W));
+    } else if (mode === 'left'){
+      const nl = Math.round(Math.min(Math.max(startL + dx, s.xmin), startL + startW));
+      A.pot = {L: nl, W: startL + startW - nl};
+    } else {
+      A.pot = {L: startL, W: Math.round(Math.min(Math.max(startW + dx, 0), s.xmax - startL))};
+    }
+    renderPot();
+  });
+  document.addEventListener('mouseup', () => { mode = null; el.classList.remove('drag'); });
+}
+
+/* ===================== 模式 B：算法动画 ===================== */
+const Bp = {idx:0, timer:null};
+
+function buildCodePanel(){
+  $('codeBox').innerHTML = CODE.map((s, i) => `<div class="cl" id="cl-${i + 1}">${esc(s)}</div>`).join('');
+}
+function stopAuto(){
+  if (Bp.timer){
+    clearInterval(Bp.timer); Bp.timer = null;
+    $('btnAuto').textContent = '⏩ 自动播放';
+  }
+}
+function resetB(){
+  stopAuto();
+  Bp.idx = 0;
+  renderB();
+}
+function nextStep(){
+  if (Bp.idx < state.solveRes.steps.length - 1){ Bp.idx++; renderB(); }
+  else stopAuto();
+}
+function prevStep(){
+  if (Bp.idx > 0){ Bp.idx--; renderB(); }
+}
+
+function renderB(){
+  const S = state.solveRes, st = S.steps[Bp.idx], a = S.sorted;
+  $('cards').innerHTML = a.map((p, i) => {
+    let cls = 'dc';
+    if (i < st.l) cls += ' lout';
+    else if (i < st.r) cls += ' inw';
+    if (i === st.l) cls += ' pl';
+    if (i === st.r && st.r < a.length) cls += ' pr';
+    const badges = (st.maxq.includes(i) ? '<span class="qm">max队</span>' : '') +
+                   (st.minq.includes(i) ? '<span class="qn">min队</span>' : '');
+    return `<div class="${cls}"><span class="i">#${i}</span><span class="xv">x=${p.x}</span><span class="yv">y=${p.y}</span>${badges}</div>`;
+  }).join('');
+  $('bWin').textContent = `[${st.l}, ${st.r})`;
+  $('bMax').textContent = st.okv.maxy;
+  $('bMin').textContent = st.okv.miny;
+  $('bDiff').textContent = `${st.okv.maxy}−${st.okv.miny}=${st.okv.diff}`;
+  const okEl = $('bOk');
+  okEl.textContent = st.okv.ok ? '达标 ✓' : '未达标';
+  okEl.className = 'okbadge ' + (st.okv.ok ? 'yes' : 'no');
+  $('bAns').textContent = st.ans === Infinity ? '∞' : st.ans;
+  const qrow = (q, cls) => q.length
+    ? q.map((i, k) => `<div class="qc ${cls}${k === 0 ? ' head' : ''}"><span class="qi">#${i}</span><span class="qv">y=${a[i].y}</span></div>`).join('')
+    : '<span class="qempty">空</span>';
+  $('maxQRow').innerHTML = qrow(st.maxq, 'maxc');
+  $('minQRow').innerHTML = qrow(st.minq, 'minc');
+  const settles = S.steps.slice(0, Bp.idx + 1).filter(s => s.kind === 'settle');
+  let sHtml = settles.map(s => `<span class="sc${s.isNew ? ' best' : ''}">W=${s.width}</span>`).join('');
+  if (!sHtml) sHtml = '<span class="dim" style="font-size:12px">还没有结算</span>';
+  if (st.kind === 'done') sHtml += st.finalAns === -1
+    ? '<span class="sc fin">输出 -1</span>'
+    : `<span class="sc fin">ans=${st.finalAns}</span>`;
+  $('settleRow').innerHTML = sHtml;
+  renderMini(st, a);
+  document.querySelectorAll('.cl').forEach(el => el.classList.remove('on'));
+  const line = $('cl-' + st.line);
+  if (line) line.classList.add('on');
+  const kindEl = $('stepKind');
+  kindEl.textContent = st.kind.toUpperCase();
+  kindEl.className = 'kindchip k-' + st.kind.replace('check-exhaust', 'check').replace('check-expand', 'check').replace('check-ok', 'check');
+  $('stepDesc').textContent = st.desc;
+  $('stepInd').textContent = `步 ${Bp.idx + 1} / ${S.steps.length}`;
+  $('btnPrev').disabled = Bp.idx === 0;
+  $('btnNext').disabled = Bp.idx >= S.steps.length - 1;
+}
+
+function renderMini(st, a){
+  const ms = $('miniScene');
+  const W = ms.clientWidth || 600;
+  const xmin = a[0].x, xmax = a[a.length - 1].x, span = (xmax - xmin) || 1;
+  const pad = 16;
+  const px = x => pad + (x - xmin) / span * (W - 2 * pad);
+  let html = '<div class="ms-ground"></div>' +
+    `<span class="ms-lab" style="left:${pad - 8}px">x=${xmin}</span>` +
+    `<span class="ms-lab" style="right:${pad - 8}px">x=${xmax}</span>`;
+  a.forEach((p, i) => {
+    const inw = i >= st.l && i < st.r;
+    html += `<div class="ms-drop${inw ? ' inw' : ''}" style="left:${px(p.x)}px" title="#${i} y=${p.y}"></div>`;
+  });
+  if (st.r > st.l){
+    const L = px(a[st.l].x), R = px(a[st.r - 1].x);
+    const settled = st.kind === 'settle';
+    html += `<div class="ms-pot${settled ? ' settled' : ''}" style="left:${L}px;width:${Math.max(3, R - L)}px"></div>`;
+  }
+  ms.innerHTML = html;
+}
+
+/* ===================== 装配与初始化 ===================== */
+function rebuildA(){
+  if ($('modeA').style.display === 'none'){ A.stale = true; return; }
+  buildA(); A.stale = false;
+}
+
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+    const m = t.dataset.m;
+    $('modeA').style.display = m === 'A' ? '' : 'none';
+    $('modeB').style.display = m === 'B' ? '' : 'none';
+    if (m === 'A' && A.stale){ buildA(); A.stale = false; }
+    if (m === 'B') renderB();
+  });
+});
+
+$('btnPlay').addEventListener('click', playA);
+$('btnReset').addEventListener('click', resetA);
+$('speedSel').addEventListener('change', e => { A.speed = +e.target.value; });
+$('potW').addEventListener('input', e => {
+  A.pot.W = Math.min(+e.target.value, A.scale.xmax - A.pot.L);
+  renderPot();
+});
+$('btnSolve').addEventListener('click', () => {
+  const best = bestPot(state.drops, state.d);
+  if (!best){ toast('无解：任何花盆都无法满足时间差 ≥ D（算法输出 -1）'); return; }
+  A.pot = {L: best.A, W: best.B - best.A};
+  renderPot();
+  resetA();
+  A.playing = true;
+  $('btnPlay').textContent = '⏸ 暂停';
+  toast(`算法给出最优花盆 [${best.A}, ${best.B}] · W=${best.w}，正在重播验证`);
+});
+$('btnNext').addEventListener('click', () => { stopAuto(); nextStep(); });
+$('btnPrev').addEventListener('click', prevStep);
+$('btnBReset').addEventListener('click', resetB);
+$('btnAuto').addEventListener('click', () => {
+  if (Bp.timer){ stopAuto(); return; }
+  if (Bp.idx >= state.solveRes.steps.length - 1) Bp.idx = 0;
+  $('btnAuto').textContent = '⏸ 停止';
+  Bp.timer = setInterval(() => {
+    if (Bp.idx >= state.solveRes.steps.length - 1){ stopAuto(); return; }
+    nextStep();
+  }, +$('bSpeed').value);
+});
+$('bSpeed').addEventListener('change', () => {
+  if (Bp.timer){ stopAuto(); $('btnAuto').click(); }
+});
+$('btnCustom').addEventListener('click', () => { $('customBox').hidden = !$('customBox').hidden; });
+$('btnLoadCust').addEventListener('click', () => {
+  const lines = $('custTxt').value.trim().split(/\n+/).map(s => s.trim()).filter(Boolean);
+  const drops = [];
+  for (const ln of lines){
+    const m = ln.split(/[\s,，]+/).filter(Boolean).map(Number);
+    if (m.length !== 2 || !m.every(v => Number.isInteger(v) && v >= 0 && v <= 500)){
+      toast(`这行看不懂或超出范围（x、y 须为 0~500 整数）：「${ln}」`); return;
+    }
+    drops.push({x: m[0], y: m[1]});
+  }
+  if (!drops.length){ toast('至少要有一滴水'); return; }
+  if (drops.length > 40){ toast('最多 40 滴（演示画布限制）'); return; }
+  const d = Math.round(+$('custD').value);
+  if (!(d >= 1 && d <= 1000)){ toast('D 需要是 1~1000 的整数'); return; }
+  loadData(drops, d, '自定义');
+  $('customBox').hidden = true;
+  toast(`已载入 ${drops.length} 滴 · D=${d}，两个模式都已重置`);
+});
+window.addEventListener('resize', () => {
+  A.stale = true;
+  if ($('modeA').style.display !== 'none'){ buildA(); A.stale = false; }
+});
+
+$('presetSel').innerHTML = PRESETS.map((p, i) => `<option value="${i}">${esc(p.name)}</option>`).join('');
+$('presetSel').addEventListener('change', e => {
+  const p = PRESETS[+e.target.value];
+  loadData(p.drops.map(x => ({x: x.x, y: x.y})), p.d, p.note);
+});
+
+buildCodePanel();
+const P0 = PRESETS[0];
+loadData(P0.drops.map(x => ({x: x.x, y: x.y})), P0.d, P0.note);
+requestAnimationFrame(tick);
+</script>
+</body>
+</html>

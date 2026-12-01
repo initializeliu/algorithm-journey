@@ -1,0 +1,26 @@
+{
+  "entries": [
+    {
+      "files": [
+        "demo/class054-code03-flower-pot.html"
+      ],
+      "task_id": "session-a439279e3e0f284883dc73b7bf89f5590508fb4d96e0db07611e810b9de4302d"
+    },
+    {
+      "files": [
+        "journal/daily/2026-12-01.md"
+      ],
+      "task_id": "session-85fc520d6c03ffea0eb19f07608a395710f9335a52df35ffc5be590a8a1102a7"
+    },
+    {
+      "files": [
+        "journal/index.md"
+      ],
+      "task_id": "session-21f9797f5d1622c3b89bc1772f857d6a869bc727923f56fc60766dfacb42b2d3"
+    }
+  ],
+  "kind": "attribution",
+  "manifest_hash": "281bfde443eb9014c42188dec0a4e1d2aa3f44721385e92e40fe42923e8ab5f8",
+  "requirement": "class054 单调队列-上学习收官",
+  "schema_version": 3
+}
