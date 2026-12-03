@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>class056 Code03 情侣牵手 · 交互演示</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body { font-family: "Segoe UI", "Microsoft YaHei", sans-serif; background: #f0f3f7; color: #22303c; padding: 18px; }
+.container { max-width: 1000px; margin: 0 auto; }
+h1 { font-size: 22px; margin-bottom: 6px; }
+.subtitle { font-size: 13px; color: #566a7a; margin-bottom: 12px; line-height: 1.7; }
+.formula-bar { background: #1e2b3a; color: #e8eef5; border-radius: 10px; padding: 10px 16px; font-size: 15px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.formula-bar b { color: #ffd54f; font-size: 19px; }
+.tag { background: #3b4a5f; border-radius: 6px; padding: 3px 10px; font-size: 12px; margin-left: auto; }
+.tag.ok { background: #14532d; color: #a7f3c4; }
+.guide { background: #fff; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.guide-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.tab { padding: 5px 12px; border-radius: 16px; background: #e8edf3; cursor: pointer; font-size: 13px; user-select: none; }
+.tab.active { background: #2563eb; color: #fff; }
+.guide-body { font-size: 13.5px; line-height: 1.8; color: #33424f; min-height: 56px; }
+.guide-body b { color: #b45309; }
+.view-card { background: #fff; border-radius: 10px; padding: 12px 16px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.view-card h3 { font-size: 14px; color: #34455a; margin-bottom: 10px; }
+#seatWrap { position: relative; height: 118px; margin: 22px 0 8px 0; }
+.sofa { position: absolute; width: 152px; height: 96px; border: 2px solid #c9d4e0; border-radius: 14px; background: #f8fafc; display: flex; align-items: center; justify-content: space-around; padding: 6px; transition: box-shadow .25s, border-color .25s; }
+.sofa.done { border-color: #2ecc71; background: #f0fbf4; }
+.sofa.hl { border-color: #f59e0b; box-shadow: 0 0 0 3px #fbbf2466; }
+.sofa.walk { border-color: #8b5cf6; box-shadow: 0 0 0 3px #8b5cf666; }
+.sofa .sl { width: 66px; height: 64px; border: 1px dashed #bcc8d4; border-radius: 10px; display: flex; align-items: center; justify-content: center; position: relative; }
+.sofa .sb { position: absolute; top: -22px; left: 8px; font-size: 12px; color: #78909c; }
+.sofa .badge { position: absolute; top: -12px; right: 10px; background: #2ecc71; color: #fff; border-radius: 50%; width: 22px; height: 22px; line-height: 22px; text-align: center; font-size: 13px; display: none; }
+.sofa.done .badge { display: block; }
+.token { position: absolute; width: 54px; height: 54px; border-radius: 50%; color: #fff; font-size: 19px; font-weight: 600; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: left .55s ease, top .55s ease, box-shadow .2s, opacity .3s; box-shadow: 0 2px 5px rgba(0,0,0,.25); z-index: 2; }
+.token.sel { box-shadow: 0 0 0 4px #f59e0b; z-index: 3; }
+.token.partner { box-shadow: 0 0 0 3px #fff, 0 0 0 6px #3b82f6; }
+.token.dim { opacity: .5; }
+.goal-row { font-size: 12.5px; color: #566a7a; background: #eef2f7; border-radius: 8px; padding: 6px 10px; line-height: 1.6; }
+.counters { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.card { flex: 1; min-width: 128px; background: #fff; border-radius: 10px; padding: 8px 12px; text-align: center; box-shadow: 0 1px 4px rgba(0,0,0,.06); }
+.card .num { font-size: 24px; font-weight: 700; }
+.card .label { font-size: 12px; color: #67788a; margin-top: 2px; }
+.card.hl .num { color: #c2410c; }
+.controls { background: #fff; border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; box-shadow: 0 1px 4px rgba(0,0,0,.06); display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.btn { padding: 6px 12px; border: none; border-radius: 8px; background: #e3e9f0; cursor: pointer; font-size: 13px; color: #223; }
+.btn:hover { background: #d5dde8; }
+.btn.primary { background: #2563eb; color: #fff; }
+.btn.primary:hover { background: #1d4ed8; }
+.btn.green { background: #059669; color: #fff; }
+.btn.green:hover { background: #047857; }
+.btn.purple { background: #7c3aed; color: #fff; }
+.btn.purple:hover { background: #6d28d9; }
+.sep { width: 1px; height: 22px; background: #dde4ec; }
+#rowInput { padding: 6px 8px; border: 1px solid #ccd4de; border-radius: 8px; width: 240px; font-size: 13px; }
+#narration { background: #fffbe8; border: 1px solid #f2e2a0; border-radius: 10px; padding: 9px 14px; font-size: 13.5px; min-height: 44px; line-height: 1.7; margin-bottom: 12px; color: #5a4a12; }
+#graph { width: 100%; background: #fdfefe; border-radius: 8px; }
+.edge { transition: stroke-width .2s, opacity .3s; }
+.edge.hl { stroke-width: 5; }
+.edge.hidden { opacity: 0.08; }
+.legend { font-size: 12px; color: #67788a; margin-top: 8px; line-height: 1.7; }
+.quiz { background: #fff; border-radius: 10px; padding: 12px 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); margin-bottom: 30px; }
+.quiz h3 { font-size: 14px; color: #34455a; margin-bottom: 8px; }
+.quiz .q { font-size: 13.5px; line-height: 1.8; margin-bottom: 10px; }
+.quiz input { padding: 4px 8px; width: 70px; border: 1px solid #ccd4de; border-radius: 6px; font-size: 13px; }
+.quiz .fb { margin-left: 8px; font-weight: 600; }
+.fb.ok { color: #059669; }
+.fb.no { color: #dc2626; }
+.reveal { background: #f0f7ff; border-radius: 8px; padding: 8px 12px; font-size: 13px; margin-top: 6px; display: none; line-height: 1.8; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>class056 Code03 · 情侣牵手（LC765）交互演示</h1>
+  <div class="subtitle">n 对情侣坐 2n 个连续座位，相邻两座组成一个「沙发」。情侣编号规律：<b>第 i 对 = (2i, 2i+1)，人号 ÷ 2 = 情侣号（同色即情侣）</b>。每次交换<b>任意两人</b>的座位，最少交换几次，能让每个沙发上都坐着完整的一对？</div>
+  <div class="formula-bar">核心公式：最少交换 = 沙发数 S − 环数 sets = <b id="formulaVal">-</b><span class="tag" id="selftestTag">启动自检中…</span></div>
+  <div class="guide">
+    <div class="guide-tabs">
+      <div class="tab active" data-step="0">第1关 · 看懂座位</div>
+      <div class="tab" data-step="1">第2关 · 罪证成环</div>
+      <div class="tab" data-step="2">第3关 · 亲手拆环</div>
+      <div class="tab" data-step="3">第4关 · 公式验证</div>
+    </div>
+    <div class="guide-body" id="guideBody"></div>
+  </div>
+  <div class="view-card">
+    <h3>座位视图（悬停任意人看另一半在哪；点两人 = 手动交换；金框 = 已选中）</h3>
+    <div id="seatWrap"></div>
+    <div class="goal-row" id="goalRow"></div>
+  </div>
+  <div class="counters" id="counters"></div>
+  <div class="controls">
+    <input id="rowInput" placeholder="如 5,4,2,6,3,1,0,7">
+    <button class="btn primary" id="btnApply">应用</button>
+    <button class="btn" id="btnEg1">示例A 0,2,1,3</button>
+    <button class="btn" id="btnEg2">示例B 5,4,2,6,3,1,0,7</button>
+    <button class="btn" id="btnEg3">示例C 3,2,0,1</button>
+    <button class="btn" id="btnRandom">随机</button>
+    <span class="sep"></span>
+    <button class="btn" id="btnRevealOne">揭一条罪证</button>
+    <button class="btn" id="btnRevealAll">全揭</button>
+    <span class="sep"></span>
+    <button class="btn purple" id="btnWalk">走一遍环</button>
+    <button class="btn green" id="btnStep">换一步</button>
+    <button class="btn primary" id="btnAuto">自动换</button>
+    <button class="btn" id="btnReset">重置</button>
+  </div>
+  <div id="narration">悬停任意一个人，看他的另一半坐在哪；然后点「揭一条罪证」观察下方的图。</div>
+  <div class="view-card">
+    <h3>罪证图：节点 = 情侣（情c），边 = 沙发（沙i 连接沙发上两人的情侣号）</h3>
+    <svg id="graph" viewBox="0 0 720 340"></svg>
+    <div class="legend">座位区颜色 = 情侣（人号/2）；图里节点颜色 = <b>缠在一起的团伙（连通块）</b>，一个非灰团伙 = 一个环；灰点 = 罪证还没揭开；绿色自环边 = 沙发已配对。悬停座位区的沙发，可高亮它对应的边。</div>
+  </div>
+  <div class="quiz">
+    <h3>检查题（答对说明转化通了）</h3>
+    <div class="q">Q1：<b>row = [5,4,2,6,3,1,0,7]</b>——沙发1 上坐着哪两对情侣的各一半？全图共几个环、各多长？最少交换几次？（输入交换次数）
+      <input id="quiz1"><button class="btn" id="btnQuiz1">检查</button><span class="fb" id="fb1"></span></div>
+    <div class="q">Q2：如果只允许交换<b>相邻</b>两人，还是按「环长 − 1」计价吗？<button class="btn" id="btnQuiz2">显示答案</button>
+      <div class="reveal" id="reveal2">不是。本题允许交换<b>任意</b>两人，代价模型才是「环长 − 1」；限制只能相邻交换后，一次交换能拆开的纠缠变少，代价一般更贵：如 [0,2,4,1,3,5]（三环），任意交换 2 次就够，相邻交换至少 3 次。条件变了，代价模型必须重建——「论证对但前提被换」要警惕。</div>
+    </div>
+  </div>
+</div>
+<script>
+/*CORE_START*/
+var UF_father = null, UF_sets = 0;
+function ufBuild(m) { UF_father = []; for (var i = 0; i < m; i++) UF_father[i] = i; UF_sets = m; }
+function ufFind(i) { if (i !== UF_father[i]) UF_father[i] = ufFind(UF_father[i]); return UF_father[i]; }
+function ufUnion(x, y) { var fx = ufFind(x), fy = ufFind(y); if (fx !== fy) { UF_father[fx] = fy; UF_sets--; return true; } return false; }
+// 全量分析：sets = 连通块数（含自环独立块），comp[couple] = 所在团伙根
+function analyze(row) {
+  var m = row.length / 2; ufBuild(m);
+  for (var i = 0; i < row.length; i += 2) ufUnion(row[i] >> 1, row[i + 1] >> 1);
+  var comp = []; for (var j = 0; j < m; j++) comp[j] = ufFind(j);
+  return { sets: UF_sets, comp: comp };
+}
+// 只揭前 revealed 个沙发的罪证（部分揭示态）
+function analyzeRevealed(row, revealed) {
+  var m = row.length / 2; ufBuild(m);
+  for (var i = 0; i < revealed; i++) ufUnion(row[2 * i] >> 1, row[2 * i + 1] >> 1);
+  var comp = []; for (var j = 0; j < m; j++) comp[j] = ufFind(j);
+  return { sets: UF_sets, comp: comp };
+}
+// 贪心一步：找第一个未配对沙发，把「留下的人」的另一半从别处换回来
+function greedyStep(row) {
+  for (var i = 0; i < row.length; i += 2) {
+    if ((row[i] ^ 1) !== row[i + 1]) {
+      var p = row.indexOf(row[i] ^ 1);
+      return { p1: i + 1, p2: p, keep: row[i], sofa: i >> 1 };
+    }
+  }
+  return null;
+}
+function formula(row) { return row.length / 2 - analyze(row).sets; }
+function isComplete(row) { for (var i = 0; i < row.length; i += 2) if ((row[i] ^ 1) !== row[i + 1]) return false; return true; }
+/*CORE_END*/
+</script>
+<script>
+// ===== 状态与常量 =====
+var PALETTE = ["#e74c3c", "#2563eb", "#16a34a", "#d97706", "#7c3aed", "#0e7490", "#db2777", "#65a30d", "#ea580c", "#57534e", "#0891b2", "#4f46e5"];
+var SOFA_W = 152, SOFA_GAP = 22, SOFA_Y = 8, TOKEN_Y = 20;
+var GRAPH_CX = 360, GRAPH_CY = 168, GRAPH_R = 112;
+var origRow = null, row = null, revealed = 0, swapCount = 0;
+var selected = null, autoTimer = null, walkTimers = [];
+var sofaEls = [], tokenMap = {}, nodeEls = [], edgeEls = [];
+var guideStep = 0;
+
+function $(id) { return document.getElementById(id); }
+function narrate(text) { $("narration").innerHTML = text; }
+function coupleColor(c) { return PALETTE[c % PALETTE.length]; }
+function seatX(p) { var s = p >> 1; return s * (SOFA_W + SOFA_GAP) + 6 + (p & 1) * 66 + 6; }
+function sofaX(s) { return s * (SOFA_W + SOFA_GAP); }
+
+// ===== 座位视图 =====
+function buildSeats() {
+  var wrap = $("seatWrap"); wrap.innerHTML = ""; sofaEls = []; tokenMap = {};
+  var m = row.length / 2;
+  for (var s = 0; s < m; s++) {
+    var sofa = document.createElement("div");
+    sofa.className = "sofa"; sofa.style.left = sofaX(s) + "px"; sofa.style.top = SOFA_Y + "px";
+    sofa.dataset.i = s;
+    sofa.innerHTML = '<div class="sb">沙发' + s + '</div><div class="sl"></div><div class="sl"></div><div class="badge">✓</div>';
+    sofa.addEventListener("mouseenter", function () { var e = edgeEls[+this.dataset.i]; if (e) e.classList.add("hl"); });
+    sofa.addEventListener("mouseleave", function () { var e = edgeEls[+this.dataset.i]; if (e) e.classList.remove("hl"); });
+    wrap.appendChild(sofa); sofaEls.push(sofa);
+  }
+  for (var person = 0; person < row.length; person++) {
+    var tk = document.createElement("div");
+    tk.className = "token"; tk.textContent = person; tk.dataset.person = person;
+    tk.style.background = coupleColor(person >> 1);
+    tk.addEventListener("mouseenter", function () { hoverPartner(+this.dataset.person, true); });
+    tk.addEventListener("mouseleave", function () { hoverPartner(+this.dataset.person, false); });
+    tk.addEventListener("click", function () { clickToken(+this.dataset.person); });
+    wrap.appendChild(tk); tokenMap[person] = tk;
+  }
+  var goal = "目标（任一形态）：";
+  for (var c = 0; c < m; c++) goal += " [" + (2 * c) + "," + (2 * c + 1) + "]";
+  goal += "  每个沙发里两人同色（配对即可，不要求沙发编号对应）";
+  $("goalRow").textContent = goal;
+}
+function positionTokens() {
+  for (var person = 0; person < row.length; person++) {
+    var p = row.indexOf(person);
+    tokenMap[person].style.left = seatX(p) + "px";
+    tokenMap[person].style.top = TOKEN_Y + "px";
+  }
+  for (var s = 0; s < sofaEls.length; s++) {
+    sofaEls[s].classList.toggle("done", (row[2 * s] >> 1) === (row[2 * s + 1] >> 1));
+  }
+}
+
+// ===== 罪证图 =====
+function svgEl(tag, attrs) {
+  var e = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (var k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function nodePos(c, m) {
+  if (m === 1) return { x: GRAPH_CX, y: GRAPH_CY };
+  var ang = (-90 + c * 360 / m) * Math.PI / 180;
+  return { x: GRAPH_CX + GRAPH_R * Math.cos(ang), y: GRAPH_CY + GRAPH_R * Math.sin(ang) };
+}
+function renderGraph() {
+  var svg = $("graph"); svg.innerHTML = ""; nodeEls = []; edgeEls = [];
+  var m = row.length / 2;
+  var res = analyzeRevealed(row, revealed);
+  var full = analyze(row);
+  var compColor = {};
+  var colorIdx = 0;
+  for (var c = 0; c < m; c++) {
+    var root = res.comp[c];
+    if (!(root in compColor)) compColor[root] = PALETTE[colorIdx++ % PALETTE.length];
+  }
+  var pairCount = {};
+  var edges = [];
+  for (var i = 0; i < m; i++) {
+    var c1 = row[2 * i] >> 1, c2 = row[2 * i + 1] >> 1;
+    var key = Math.min(c1, c2) + "-" + Math.max(c1, c2);
+    var idx = pairCount[key] || 0; pairCount[key] = idx + 1;
+    edges.push({ i: i, c1: c1, c2: c2, idx: idx, shown: i < revealed });
+  }
+  for (var e = 0; e < edges.length; e++) drawEdge(svg, edges[e], m, res, compColor, full);
+  for (var n = 0; n < m; n++) drawNode(svg, n, m, res, compColor);
+  var note = svgEl("text", { x: 12, y: 328, "font-size": 12, fill: "#67788a" });
+  note.textContent = revealed < m ? ("已揭罪证 " + revealed + " / " + m + " 条（部分揭示中，灰点=尚未被任何已揭罪证涉及；全量环数 sets = " + full.sets + "）") : ("全部罪证已揭示：sets = " + full.sets + " 个团伙（绿自环 + 彩色环），每个彩色环 = 一团纠缠");
+  svg.appendChild(note);
+}
+function drawEdge(svg, ed, m, res, compColor, full) {
+  var complete = ed.c1 === ed.c2;
+  var color = complete ? "#16a34a" : compColor[res.comp[ed.c1]];
+  var elem;
+  if (complete) {
+    var np = nodePos(ed.c1, m);
+    var dx = np.x - GRAPH_CX, dy = np.y - GRAPH_CY;
+    var len = Math.sqrt(dx * dx + dy * dy) || 1;
+    var ox = np.x + dx / len * 26, oy = np.y + dy / len * 26;
+    elem = svgEl("circle", { cx: ox, cy: oy, r: 9, fill: "none", stroke: color, "stroke-width": 2.6, class: "edge" });
+    if (!ed.shown) elem.classList.add("hidden");
+    svg.appendChild(elem);
+    var lt = svgEl("text", { x: ox + 12, y: oy + 4, "font-size": 11, fill: "#447755", "paint-order": "stroke", stroke: "#fff", "stroke-width": 3 });
+    lt.textContent = "沙" + ed.i; svg.appendChild(lt);
+  } else {
+    var a = nodePos(ed.c1, m), b = nodePos(ed.c2, m);
+    var mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    var vx = mx - GRAPH_CX, vy = my - GRAPH_CY;
+    var vl = Math.sqrt(vx * vx + vy * vy) || 1;
+    var outx = vx / vl * 55, outy = vy / vl * 55;
+    var px = -(b.y - a.y), py = (b.x - a.x);
+    var pl = Math.sqrt(px * px + py * py) || 1;
+    var off = (ed.idx - 0.5) * 40;
+    var cx = mx + outx + px / pl * off, cy = my + outy + py / pl * off;
+    var d = "M " + a.x + " " + a.y + " Q " + cx + " " + cy + " " + b.x + " " + b.y;
+    elem = svgEl("path", { d: d, fill: "none", stroke: color, "stroke-width": 2.6, class: "edge" });
+    if (!ed.shown) elem.classList.add("hidden");
+    svg.appendChild(elem);
+    var tx = 0.25 * a.x + 0.5 * cx + 0.25 * b.x, ty = 0.25 * a.y + 0.5 * cy + 0.25 * b.y;
+    var lt2 = svgEl("text", { x: tx, y: ty + 4, "font-size": 11, fill: "#334", "text-anchor": "middle", "paint-order": "stroke", stroke: "#fff", "stroke-width": 3.5 });
+    lt2.textContent = "沙" + ed.i; svg.appendChild(lt2);
+  }
+  edgeEls[ed.i] = elem;
+}
+function drawNode(svg, c, m, res, compColor) {
+  var p = nodePos(c, m);
+  var touched = false;
+  for (var i = 0; i < revealed; i++) {
+    if ((row[2 * i] >> 1) === c || (row[2 * i + 1] >> 1) === c) { touched = true; break; }
+  }
+  var fill = touched ? compColor[res.comp[c]] : "#c3ccd6";
+  var g = svgEl("g", {});
+  var circle = svgEl("circle", { cx: p.x, cy: p.y, r: 17, fill: fill, stroke: "#fff", "stroke-width": 2 });
+  var label = svgEl("text", { x: p.x, y: p.y + 5, "font-size": 12.5, fill: "#fff", "text-anchor": "middle", "font-weight": "700" });
+  label.textContent = "情" + c;
+  g.appendChild(circle); g.appendChild(label); svg.appendChild(g);
+  nodeEls[c] = g;
+}
+
+// ===== 计数器 =====
+function renderCounters() {
+  var S = row.length / 2;
+  var full = analyze(row);
+  var ans0 = formula(origRow);
+  var remain = S - full.sets;
+  var cards = [
+    { num: S, label: "沙发数 S" },
+    { num: full.sets, label: "当前环数 sets" },
+    { num: ans0, label: "初始公式答案 S−sets₀", hl: true },
+    { num: swapCount, label: "已交换次数" },
+    { num: remain, label: "剩余预测 S−sets" }
+  ];
+  var html = "";
+  for (var i = 0; i < cards.length; i++) {
+    html += '<div class="card' + (cards[i].hl ? ' hl' : '') + '"><div class="num">' + cards[i].num + '</div><div class="label">' + cards[i].label + '</div></div>';
+  }
+  $("counters").innerHTML = html;
+  $("formulaVal").textContent = ans0;
+}
+
+function renderAll() {
+  buildSeats(); positionTokens(); renderGraph(); renderCounters();
+}
+// ===== 交互：输入与重置 =====
+function clearTimers() {
+  if (autoTimer) { clearInterval(autoTimer); autoTimer = null; $("btnAuto").textContent = "自动换"; }
+  for (var i = 0; i < walkTimers.length; i++) clearTimeout(walkTimers[i]);
+  walkTimers = [];
+}
+function resetState() {
+  clearTimers(); selected = null; swapCount = 0; revealed = 0;
+  row = origRow.slice();
+  renderAll();
+  narrate("已重置。悬停任意人看另一半；点「揭一条罪证」观察图。");
+}
+function applyRow(arr) {
+  origRow = arr.slice();
+  $("rowInput").value = arr.join(",");
+  resetState();
+}
+function parseInput(str) {
+  var parts = str.split(/[\s,，]+/).filter(function (x) { return x !== ""; });
+  var arr = [];
+  for (var i = 0; i < parts.length; i++) {
+    var v = parseInt(parts[i], 10);
+    if (isNaN(v) || v < 0 || v !== +parts[i]) return null;
+    arr.push(v);
+  }
+  if (arr.length < 2 || arr.length % 2 !== 0) return null;
+  var seen = {};
+  for (var j = 0; j < arr.length; j++) {
+    if (arr[j] >= arr.length || seen[arr[j]]) return null;
+    seen[arr[j]] = true;
+  }
+  return arr;
+}
+
+// ===== 揭罪证 =====
+function revealOne() {
+  var m = row.length / 2;
+  if (revealed >= m) { narrate("罪证已全部揭示，图上每个非灰团伙就是一个环。可以「走一遍环」或「换一步」。"); return; }
+  var i = revealed;
+  var c1 = row[2 * i] >> 1, c2 = row[2 * i + 1] >> 1;
+  var before = analyzeRevealed(row, i).sets;
+  revealed = i + 1;
+  var after = analyzeRevealed(row, revealed).sets;
+  var msg = "沙发" + i + " 的罪证：(情" + c1 + ", 情" + c2 + ")";
+  if (c1 === c2) msg += " → 同对情侣坐一起，自环（绿），无事发生，sets 不变 = " + after;
+  else msg += " → union(情" + c1 + ", 情" + c2 + ")：两个团伙并成一个，sets " + before + " → " + after;
+  if (revealed === m) msg += "。全部揭示完毕：非灰团伙 = 纠缠环（每个情侣点度数=2，连通块只能是环）。";
+  renderGraph(); renderCounters();
+  narrate(msg);
+}
+
+// ===== 走一遍环 =====
+function walkCycle() {
+  clearTimers();
+  for (var s = 0; s < sofaEls.length; s++) sofaEls[s].classList.remove("walk", "hl");
+  for (var p in tokenMap) tokenMap[p].classList.remove("sel", "partner");
+  for (var n = 0; n < nodeEls.length; n++) if (nodeEls[n]) nodeEls[n].style.filter = "";
+  var s0 = -1;
+  for (var i = 0; i < row.length; i += 2) if ((row[i] ^ 1) !== row[i + 1]) { s0 = i >> 1; break; }
+  if (s0 < 0) { narrate("当前已全部配对，没有环可走。"); return; }
+  var person = row[2 * s0];
+  var crumbs = [], sofasHit = [s0], cur = s0, guard = 0, delay = 0;
+  crumbs.push("沙发" + s0 + "：人" + person + "（情" + (person >> 1) + "）");
+  addWalkHL(delay, s0, person); delay += 900;
+  while (guard++ < 500) {
+    var partner = person ^ 1;
+    var p = row.indexOf(partner);
+    var next = p >> 1;
+    crumbs.push("─另一半 人" + partner + " 在沙发" + next);
+    addWalkHL(delay, next, partner); delay += 900;
+    if (next === s0) { crumbs.push("→ 回到沙发" + s0 + "，闭环！"); break; }
+    var other = (row[2 * next] === partner) ? row[2 * next + 1] : row[2 * next];
+    crumbs.push("─沙发" + next + " 的另一个人：" + other + "（情" + (other >> 1) + "）");
+    person = other; sofasHit.push(next);
+    addWalkHL(delay, next, person); delay += 900;
+  }
+  var k = sofasHit.length;
+  var finalMsg = "环走完了：<b>环长 k = " + k + "</b>（" + k + " 对情侣缠住 " + k + " 个沙发）→ 最少 <b>k − 1 = " + (k - 1) + "</b> 次交换拆解。路径：" + crumbs.join(" ");
+  walkTimers.push(setTimeout(function () { narrate(finalMsg); }, delay));
+}
+function addWalkHL(delay, sofa, person) {
+  walkTimers.push(setTimeout(function () {
+    sofaEls[sofa].classList.add("walk");
+    tokenMap[person].classList.add("sel");
+    if (nodeEls[person >> 1]) nodeEls[person >> 1].style.filter = "brightness(1.35)";
+  }, delay));
+}
+
+// ===== 交换 =====
+function doSwap(p1, p2) {
+  var a = row[p1], b = row[p2];
+  var t = row[p1]; row[p1] = row[p2]; row[p2] = t;
+  swapCount++; revealed = row.length / 2;
+  positionTokens();
+  narrate("交换 人" + a + " ↔ 人" + b + "（第 " + swapCount + " 步）…");
+  setTimeout(function () {
+    renderGraph(); renderCounters();
+    if (isComplete(row)) {
+      var ans0 = formula(origRow);
+      var match = swapCount === ans0;
+      narrate("全部配对完成！总交换 <b>" + swapCount + "</b> 次；初始公式 S−sets₀ = <b>" + ans0 + "</b>" + (match ? " → 相等，公式验证通过 ✓" : " → 手动多换了 " + (swapCount - ans0) + " 次（贪心可只用 " + ans0 + " 次）"));
+    }
+  }, 620);
+}
+function stepSwap() {
+  var st = greedyStep(row);
+  if (!st) { narrate("已经全部配对，无需再换。"); clearTimers(); return false; }
+  var partner = row[st.p2];
+  sofaEls[st.sofa].classList.add("hl");
+  tokenMap[st.keep].classList.add("partner");
+  narrate("沙发" + st.sofa + " 未配对：让 人" + st.keep + "（情" + (st.keep >> 1) + "）留下，把他另一半 人" + partner + " 从沙发" + (st.p2 >> 1) + " 换回来 → 被换走的人继续去缠别人");
+  setTimeout(function () {
+    sofaEls[st.sofa].classList.remove("hl");
+    tokenMap[st.keep].classList.remove("partner");
+    doSwap(st.p1, st.p2);
+  }, 850);
+  return true;
+}
+function autoPlay() {
+  if (autoTimer) { clearTimers(); return; }
+  $("btnAuto").textContent = "停止";
+  autoTimer = setInterval(function () {
+    if (!greedyStep(row)) { clearTimers(); return; }
+    clearWalkClasses();
+    stepSwap();
+  }, 1750);
+}
+function clearWalkClasses() {
+  for (var s = 0; s < sofaEls.length; s++) sofaEls[s].classList.remove("walk");
+  for (var p in tokenMap) tokenMap[p].classList.remove("sel");
+  for (var n = 0; n < nodeEls.length; n++) if (nodeEls[n]) nodeEls[n].style.filter = "";
+}
+
+// ===== 悬停与手动交换 =====
+function hoverPartner(person, on) {
+  if (selected !== null) return;
+  var partner = person ^ 1;
+  tokenMap[person].classList.toggle("partner", on);
+  tokenMap[partner].classList.toggle("partner", on);
+}
+function clickToken(person) {
+  clearTimers();
+  if (selected === null) { selected = person; tokenMap[person].classList.add("sel"); narrate("选中 人" + person + "（情侣 " + (person >> 1) + "），再点另一个人完成交换。"); return; }
+  if (selected === person) { tokenMap[person].classList.remove("sel"); selected = null; return; }
+  var p1 = row.indexOf(selected), p2 = row.indexOf(person);
+  tokenMap[selected].classList.remove("sel");
+  selected = null;
+  doSwap(p1, p2);
+}
+
+// ===== 引导关卡 =====
+var GUIDE = [
+  "先看懂题：座位区每个圆角框是一个<b>沙发</b>（相邻两座一组）；颜色相同的两个人是<b>情侣</b>（人号 ÷ 2 = 情侣号：0/1 一对、2/3 一对…）。<b>悬停任意人</b>看另一半坐在哪个沙发；<b>点两个人</b>手动交换试试。目标 = 每个沙发里两人同色（绿色边框 = 已配对）。",
+  "点<b>「揭一条罪证」</b>：每个沙发供一条证据——沙发上两人的情侣号在图里连一条边（沙i）。同色沙发（自环）无事发生；不同团伙被 union 并成一块。逐条揭完看图：<b>每个情侣点度数 = 2</b>（他的两个人恰好坐在两个沙发里），所以每个连通块只能是<b>环</b>。观察「当前环数 sets」怎么随 union 减少。",
+  "先点<b>「走一遍环」</b>：从某个沙发出发，沿着「人 → 另一半的沙发 → 同沙发的另一个人 → 他的另一半…」绕一圈回来——这就是「缠」。再点<b>「换一步」</b>：算法把留下那个人的另一半换回来，本次交换让一个沙发配对 ✓、环断开（sets +1）、<b>环上最后一个沙发会自动归位</b>。多换几步感受：环长 k 恰好用 k−1 次。",
+  "换到完成（或点「自动换」），对比<b>「已交换次数」与「初始公式答案 S−sets₀」</b>：每次都相等——公式 = 沙发数 − 环数。点「随机」换一组输入重新验证，然后做下方两道检查题。"
+];
+function renderGuide() {
+  var tabs = document.querySelectorAll(".tab");
+  for (var i = 0; i < tabs.length; i++) tabs[i].classList.toggle("active", i === guideStep);
+  $("guideBody").innerHTML = "【第" + (guideStep + 1) + "关】" + GUIDE[guideStep];
+}
+
+// ===== 自检（内置轻量对拍：贪心步数 == 公式，终态配对） =====
+function selfTest() {
+  var cases = 800, pass = 0;
+  for (var t = 0; t < cases; t++) {
+    var m = 1 + Math.floor(Math.random() * 6);
+    var arr = [];
+    for (var i = 0; i < 2 * m; i++) arr.push(i);
+    for (var j = arr.length - 1; j > 0; j--) { var r = Math.floor(Math.random() * (j + 1)); var tt = arr[j]; arr[j] = arr[r]; arr[r] = tt; }
+    var cur = arr.slice(), cnt = 0, st;
+    while ((st = greedyStep(cur)) !== null) {
+      var tmp = cur[st.p1]; cur[st.p1] = cur[st.p2]; cur[st.p2] = tmp; cnt++;
+      if (cnt > 100) break;
+    }
+    if (cnt === formula(arr) && isComplete(cur)) pass++;
+  }
+  var tag = $("selftestTag");
+  if (pass === cases) { tag.textContent = "内置自检 " + pass + "/" + cases + " ✓"; tag.classList.add("ok"); }
+  else { tag.textContent = "自检失败 " + (cases - pass) + " 例！"; tag.style.background = "#7f1d1d"; }
+  console.log("selfTest:", pass + "/" + cases);
+}
+
+// ===== 初始化与事件绑定 =====
+function init() {
+  $("btnApply").addEventListener("click", function () {
+    var arr = parseInput($("rowInput").value);
+    if (!arr) { narrate("<b>输入无效</b>：需要 0..2n-1 的偶数长度排列，如 5,4,2,6,3,1,0,7"); return; }
+    applyRow(arr);
+  });
+  $("btnEg1").addEventListener("click", function () { applyRow([0, 2, 1, 3]); });
+  $("btnEg2").addEventListener("click", function () { applyRow([5, 4, 2, 6, 3, 1, 0, 7]); });
+  $("btnEg3").addEventListener("click", function () { applyRow([3, 2, 0, 1]); });
+  $("btnRandom").addEventListener("click", function () {
+    var m = 2 + Math.floor(Math.random() * 4);
+    var arr = [];
+    for (var i = 0; i < 2 * m; i++) arr.push(i);
+    for (var j = arr.length - 1; j > 0; j--) { var r = Math.floor(Math.random() * (j + 1)); var t = arr[j]; arr[j] = arr[r]; arr[r] = t; }
+    applyRow(arr);
+  });
+  $("btnRevealOne").addEventListener("click", revealOne);
+  $("btnRevealAll").addEventListener("click", function () {
+    var m = row.length / 2;
+    while (revealed < m) { var i = revealed; revealed = i + 1; }
+    renderGraph(); renderCounters();
+    narrate("全部罪证揭示：每个非灰团伙 = 一个环（每点度数=2 ⟹ 连通块只能是环）；绿自环 = 已配对沙发。sets = " + analyze(row).sets);
+  });
+  $("btnWalk").addEventListener("click", walkCycle);
+  $("btnStep").addEventListener("click", function () { clearTimers(); clearWalkClasses(); stepSwap(); });
+  $("btnAuto").addEventListener("click", function () { clearWalkClasses(); autoPlay(); });
+  $("btnReset").addEventListener("click", resetState);
+  var tabs = document.querySelectorAll(".tab");
+  for (var k = 0; k < tabs.length; k++) {
+    tabs[k].addEventListener("click", function () { guideStep = +this.dataset.step; renderGuide(); });
+  }
+  $("btnQuiz1").addEventListener("click", function () {
+    var v = parseInt($("quiz1").value, 10);
+    var fb = $("fb1");
+    if (v === 2) { fb.textContent = "✓ 正确：沙发1=(人2,人6)=情1+情3 各一半；情侣0,1,3 缠成 3-环 + 沙发0 自环 → sets=2，答案 4−2=2"; fb.className = "fb ok"; }
+    else { fb.textContent = "再想想：沙发1 坐(人2,人6)=情1一半+情3一半，加上沙发2、3 → 情侣0,1,3 是一个 3-环；sets=2"; fb.className = "fb no"; }
+  });
+  $("btnQuiz2").addEventListener("click", function () {
+    var r = $("reveal2"); r.style.display = r.style.display === "block" ? "none" : "block";
+  });
+  renderGuide();
+  applyRow([5, 4, 2, 6, 3, 1, 0, 7]);
+  selfTest();
+}
+init();
+</script>
+</body>
+</html>
