@@ -1,0 +1,479 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="UTF-8">
+<title>class059 Code05 戳印序列 · 倒推抹除 = 拓扑账本</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { background: #0e1420; color: #dfe6ee; font-family: 'Segoe UI', 'Microsoft YaHei', sans-serif; padding: 24px; }
+.wrap { max-width: 1120px; margin: 0 auto; }
+h1 { font-size: 21px; margin-bottom: 4px; color: #eaf2fa; }
+.sub { color: #8fa3b8; font-size: 12.5px; margin-bottom: 14px; }
+.intro3 { display: flex; gap: 10px; margin-bottom: 14px; flex-wrap: wrap; }
+.intro3 .icard { flex: 1; min-width: 270px; background: #161f30; border: 1px solid #2a3a52; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; line-height: 1.65; color: #b9c6d6; }
+.intro3 b { color: #e8eef5; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 9px; border-radius: 99px; margin-bottom: 5px; }
+.tag1 { background: #123524; color: #2ecc71; }
+.tag2 { background: #2a1b3d; color: #b07ce8; }
+.tag3 { background: #3a2a12; color: #f0b13a; }
+.controls { display: flex; gap: 8px; align-items: center; margin-bottom: 14px; flex-wrap: wrap; background: #141c2c; padding: 10px 12px; border-radius: 10px; border: 1px solid #2a3a52; }
+.controls select, .controls input { background: #0d1524; color: #dfe6ee; border: 1px solid #33455f; border-radius: 6px; padding: 6px 8px; font-size: 13px; }
+.controls input { width: 88px; }
+.controls .sp { color: #5d7189; font-size: 12px; }
+button { background: #24466b; color: #eaf2fa; border: none; border-radius: 6px; padding: 7px 15px; font-size: 13px; cursor: pointer; }
+button:hover { background: #2d5a8a; }
+button:disabled { opacity: .35; cursor: default; }
+#btnAuto.on { background: #8a5a2d; }
+.narr { background: linear-gradient(135deg, #1a2438, #151d2e); border: 1px solid #33455f; border-radius: 10px; padding: 12px 14px; margin-bottom: 14px; min-height: 92px; }
+#stepBadge { display: inline-block; font-size: 11px; color: #7fa8d9; background: #0d1524; border-radius: 99px; padding: 2px 10px; margin-bottom: 6px; }
+#stepTitle { font-weight: 700; font-size: 15px; margin-bottom: 4px; color: #eaf2fa; }
+#stepText { font-size: 13px; line-height: 1.75; color: #c3cfe0; }
+#stepText b { color: #f0b13a; }
+#stepText .g { color: #2ecc71; }
+#stepText .r { color: #e2685c; }
+#stage { position: relative; background: #121a29; border: 1px solid #2a3a52; border-radius: 12px; padding: 16px 16px 14px; margin-bottom: 12px; overflow: hidden; }
+.rowlabel { font-size: 12px; color: #7f93a9; margin-bottom: 8px; letter-spacing: 1px; }
+#targetRow { margin-bottom: 4px; position: relative; z-index: 6; }
+#cells { display: flex; gap: 8px; flex-wrap: wrap; }
+.cell { width: 56px; height: 56px; background: #1a2438; border: 2px solid #33455f; border-radius: 9px; display: flex; align-items: center; justify-content: center; position: relative; transition: all .25s; }
+.cell .ch { font-size: 23px; font-weight: 700; color: #e8eef5; }
+.cell .idx { font-size: 10px; color: #5d7189; position: absolute; bottom: 2px; }
+.cell.erased { background: #241a33; border-color: #5b3f80; border-style: dashed; }
+.cell.erased .ch { color: #b07ce8; }
+.cell.m-green { border-color: #2ecc71; background: #12281c; }
+.cell.m-red { border-color: #e2685c; background: #2b1518; }
+.cell.fp-ring { outline: 3px solid #f0b13a; outline-offset: 2px; }
+.cell.erase-flash { outline: 3px solid #b07ce8; outline-offset: 2px; }
+.cell.stamp-new { background: #123524; border-color: #2ecc71; }
+.cell.stamp-over { background: #3a1f22; border-color: #e2685c; }
+#stampLine { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+#stampChip { display: inline-flex; gap: 5px; background: #0d1524; border: 1px dashed #33455f; border-radius: 8px; padding: 6px 11px; font-size: 16px; font-weight: 700; letter-spacing: 2px; color: #7fa8d9; }
+#stampChip i { font-style: normal; }
+#edgesSvg { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-events: none; z-index: 4; }
+#placementRow { margin-top: 66px; position: relative; z-index: 6; }
+#cards { display: flex; gap: 10px; flex-wrap: wrap; }
+.pcard { width: 168px; background: #161f30; border: 1px solid #2a3a52; border-radius: 10px; padding: 8px 10px; transition: all .25s; }
+.pcard .ph { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: #9fb3c8; margin-bottom: 6px; }
+.pcard .badge { font-size: 13px; font-weight: 700; color: #e2685c; background: #2b1518; border-radius: 6px; padding: 1px 9px; }
+.pcard .badge.zero { color: #2ecc71; background: #123524; }
+.pcard .mini { display: flex; gap: 3px; margin-bottom: 6px; }
+.pcard .mini .mc { flex: 1; height: 30px; border-radius: 5px; background: #1a2438; display: flex; align-items: center; justify-content: center; font-size: 14px; color: #dfe6ee; border: 1px solid #33455f; }
+.pcard .mini .mc.g { background: #12281c; border-color: #2ecc71; color: #7fe0a8; }
+.pcard .mini .mc.r { background: #2b1518; border-color: #e2685c; color: #f0a09a; }
+.pcard .ft { font-size: 10.5px; color: #5d7189; text-align: center; margin-bottom: 5px; }
+.pcard .status { font-size: 11px; text-align: center; border-radius: 5px; padding: 3px 0; background: #0d1524; color: #7f93a9; }
+.pcard.inq { border-color: #3498db; box-shadow: 0 0 10px rgba(52, 152, 219, .35); }
+.pcard.inq .status { color: #3498db; }
+.pcard.cur { border-color: #f0b13a; box-shadow: 0 0 12px rgba(240, 177, 58, .4); }
+.pcard.cur .status { color: #f0b13a; background: #3a2a12; }
+.pcard.done { opacity: .5; }
+.pcard.done .status { color: #2ecc71; }
+.pcard.buildhl { border-color: #8a5a2d; box-shadow: 0 0 10px rgba(240, 177, 58, .25); }
+#queueBar { margin-top: 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; background: #0d1524; border-radius: 8px; padding: 8px 12px; border: 1px solid #233247; position: relative; z-index: 6; }
+#queueBar .lb { font-size: 12px; color: #7f93a9; }
+.qchip { font-size: 13px; color: #eaf2fa; background: #24466b; border-radius: 6px; padding: 3px 10px; }
+.qchip.used { text-decoration: line-through; opacity: .35; }
+.qarrow { color: #f0b13a; font-size: 14px; }
+#sizeStat { margin-left: auto; font-size: 12px; color: #8fa3b8; }
+#resultBar { background: #0d1524; border: 1px solid #233247; border-radius: 8px; padding: 9px 12px; font-size: 12.5px; color: #9fb3c8; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; position: relative; z-index: 6; }
+.achip { display: inline-block; background: #123524; color: #7fe0a8; border-radius: 5px; padding: 2px 8px; margin: 0 2px; font-weight: 700; }
+.achip.p { background: #1d2c44; color: #9fc3e8; }
+.achip.fail { background: #2b1518; color: #f0a09a; }
+.arrow { color: #f0b13a; }
+#footer { text-align: center; font-size: 11px; color: #5d7189; margin-top: 10px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>戳印序列（LC936）· 倒推抹除 = 拓扑排序账本</h1>
+  <div class="sub">先用「下一步」完整走一遍课程例 stamp=abc · target=abcbc，再看死锁例。悬停落点卡片可高亮它的足迹。</div>
+
+  <div class="intro3">
+    <div class="icard"><span class="tag tag1">① 正向盖章</span><br>印章 m 格<b>无差别覆盖</b>写入；<b>后盖吃先盖</b>；印章必须完整盖进序列 ⟹ 合法落点只有 <b>n-m+1</b> 个。例：[2,0] 两盖得到 abcbc。</div>
+    <div class="icard"><span class="tag tag2">② 倒着抹</span><br>从 target 退回 ?????：<b>最后一次盖章与 target 完全重合</b>；每抹一步，宽容区（<b>？</b>）长大一块；「足迹在所有<b>未抹</b>位置上都匹配」= 可抹。</div>
+    <div class="icard"><span class="tag tag3">③ 账本 = 拓扑排序</span><br><b>落点 = 节点</b>；不匹配 = <b>欠账边</b>（位置→落点）；抹掉位置 = <b>销账</b>（入度--）；入度 0 = 可抹入队；终判 <b>size == n-m+1</b>。Code02 的入度表+队列换了一层皮。</div>
+  </div>
+
+  <div class="controls">
+    <select id="exSel"></select>
+    <span class="sp">自定义：</span>
+    <input id="inStamp" placeholder="stamp" maxlength="16">
+    <input id="inTarget" placeholder="target" maxlength="16">
+    <button id="btnLoad">载入</button>
+    <span style="flex:1"></span>
+    <button id="btnReset">重置</button>
+    <button id="btnPrev">上一步</button>
+    <button id="btnNext">下一步</button>
+    <button id="btnAuto">自动播放</button>
+  </div>
+
+  <div class="narr">
+    <div id="stepBadge"></div>
+    <div id="stepTitle"></div>
+    <div id="stepText"></div>
+  </div>
+
+  <div id="stage">
+    <div id="targetRow">
+      <div class="rowlabel">target 位置（紫虚线 = 已抹宽容）</div>
+      <div id="cells"></div>
+      <div id="stampLine"><span class="rowlabel" style="margin:0">印章</span><div id="stampChip"></div></div>
+    </div>
+    <svg id="edgesSvg"></svg>
+    <div id="placementRow">
+      <div class="rowlabel">落点（盖章位置候选）· 橙线 = 欠账边（抹掉该位置即销账）</div>
+      <div id="cards"></div>
+    </div>
+    <div id="queueBar"><span class="lb">队列</span><span id="queueChips"></span><span id="sizeStat"></span></div>
+    <div id="resultBar"></div>
+  </div>
+
+  <div id="footer">class059 Code05 教学演示 · <span id="selfcheck"></span> · 键盘 ←/→ 可翻步</div>
+</div>
+
+<script>
+/*CORE-START*/
+function solveCore(stamp, target) {
+  var s = stamp.split(''), t = target.split('');
+  var m = s.length, n = t.length, P = n - m + 1;
+  var indeg = new Array(P).fill(m);
+  var graph = [];
+  for (var i = 0; i < n; i++) graph.push([]);
+  for (var i2 = 0; i2 < P; i2++) {
+    for (var j = 0; j < m; j++) {
+      if (t[i2 + j] === s[j]) indeg[i2]--;
+      else graph[i2 + j].push(i2);
+    }
+  }
+  var queue = [];
+  for (var i3 = 0; i3 < P; i3++) if (indeg[i3] === 0) queue.push(i3);
+  var visited = new Array(n).fill(false);
+  var path = [];
+  var l = 0;
+  while (l < queue.length) {
+    var cur = queue[l++];
+    path.push(cur);
+    for (var k = 0; k < m; k++) {
+      var p = cur + k;
+      if (!visited[p]) {
+        visited[p] = true;
+        for (var q = 0; q < graph[p].length; q++) {
+          var nx = graph[p][q];
+          if (--indeg[nx] === 0) queue.push(nx);
+        }
+      }
+    }
+  }
+  var ok = path.length === P;
+  return { ok: ok, ans: ok ? path.slice().reverse() : [] };
+}
+/*CORE-END*/
+/*__JS_BUILD__*/
+function buildFrames(stamp, target) {
+  var s = stamp.split(''), t = target.split('');
+  var m = s.length, n = t.length, P = n - m + 1;
+  var match = [];
+  for (var i = 0; i < P; i++) { match.push([]); for (var j = 0; j < m; j++) match[i][j] = (t[i + j] === s[j]); }
+  var indeg = new Array(P).fill(m);
+  var graph = []; for (var g = 0; g < n; g++) graph.push([]);
+  var queue = [], l = 0;
+  var visited = new Array(n).fill(false);
+  var path = [];
+  var edgesSoFar = [];
+  var frames = [];
+  function snap() {
+    var alive = [];
+    for (var e = 0; e < edgesSoFar.length; e++) if (!visited[edgesSoFar[e][0]]) alive.push(edgesSoFar[e].slice());
+    return { visited: visited.slice(), indeg: indeg.slice(), queueArr: queue.slice(), qHead: l, processed: path.slice(), edges: alive };
+  }
+  function pushF(f) {
+    f.buildIdx = f.buildIdx == null ? -1 : f.buildIdx;
+    f.cur = f.cur == null ? -1 : f.cur;
+    f.erasePos = f.erasePos == null ? -1 : f.erasePos;
+    f.replay = f.replay || null;
+    f.snap = snap();
+    frames.push(f);
+  }
+
+  pushF({ phase: 'intro', title: '初始格局：先建账', text: '印章 <b>' + stamp + '</b>（长 ' + m + '）对上 target <b>' + target + '</b>（长 ' + n + '）。印章必须完整盖进序列 ⟹ 合法落点 <b>' + P + '</b> 个（0 ~ ' + (P - 1) + '）。每个落点先预记 ' + m + ' 笔账（足迹 ' + m + ' 位），随后逐位对照：匹配一位销一笔（绿），不匹配的登记一条「位置→落点」<b>欠账边</b>（红）。' });
+
+  for (var b = 0; b < P; b++) {
+    var mm = [], dm = [];
+    for (var jj = 0; jj < m; jj++) {
+      if (match[b][jj]) { indeg[b]--; mm.push(b + jj); }
+      else { graph[b + jj].push(b); edgesSoFar.push([b + jj, b]); dm.push(b + jj); }
+    }
+    var seg = t.slice(b, b + m).join('');
+    pushF({ phase: 'build', buildIdx: b, title: '建账：落点 ' + b, text: '足迹 t[' + b + '..' + (b + m - 1) + ']=「' + seg + '」对照印章「' + stamp + '」：<span class="g">' + mm.length + ' 位匹配</span>（' + (mm.join('、') || '无') + '，当场销账）<span class="r">' + dm.length + ' 位不匹配</span>（' + (dm.join('、') || '无') + '，每笔登记一条欠账边）⟹ 入度 = <b>' + indeg[b] + '</b>。' });
+  }
+
+  for (var s2 = 0; s2 < P; s2++) if (indeg[s2] === 0) queue.push(s2);
+  var seeds = queue.slice();
+  pushF({ phase: 'seed', title: '播种：零欠账者入队', text: '入度 0 = 没有任何欠账 = 足迹在所有<b>未抹</b>位置上都匹配 ⟹ 立即可抹。' + (seeds.length ? '落点 <b>' + seeds.join('、') + '</b> 入队。' : '<span class="r">没有任何落点入度 0 —— 开局即死锁！</span>') });
+
+  while (l < queue.length) {
+    var cur = queue[l++];
+    path.push(cur);
+    pushF({ phase: 'pop', cur: cur, title: '处理落点 ' + cur + '（倒推第 ' + path.length + ' 步）', text: '语义 = 把足迹（位置 ' + cur + ' ~ ' + (cur + m - 1) + '）整个抹成宽容。正向视角：它是「最后盖的一批」——之后没人覆盖它，所以在<b>未抹</b>位置上必须全对；已抹位置放什么都行（反正会被更晚的盖章覆盖）。' });
+    var anyNew = false;
+    for (var k = 0; k < m; k++) {
+      var p = cur + k;
+      if (visited[p]) continue;
+      anyNew = true;
+      visited[p] = true;
+      var cancels = [];
+      for (var q2 = 0; q2 < graph[p].length; q2++) {
+        var nx = graph[p][q2];
+        var before = indeg[nx];
+        indeg[nx]--;
+        if (indeg[nx] === 0) queue.push(nx);
+        cancels.push([nx, before, indeg[nx], indeg[nx] === 0]);
+      }
+      var ct = cancels.length ? cancels.map(function (c) { return '落点 ' + c[0] + '：<b>' + c[1] + '→' + c[2] + '</b>' + (c[3] ? ' <span class="g">⟹ 归零入队！</span>' : ''); }).join('；') : '没有落点欠它的账（它对所有覆盖者都是匹配位）';
+      pushF({ phase: 'erase', cur: cur, erasePos: p, title: '抹掉位置 ' + p + ' → 变宽容', text: '位置 ' + p + ' 上挂的欠账边全部销账：' + ct + '。含义：将来这些落点盖章时，位置 ' + p + ' 上放什么都会被「现在这一步对应的盖章」覆盖掉。' });
+    }
+    if (!anyNew) {
+      pushF({ phase: 'erase', cur: cur, erasePos: -1, title: '处理落点 ' + cur + '：足迹已全是宽容', text: '足迹 ' + cur + '~' + (cur + m - 1) + ' 早已全部抹过——纯记账盖章（正向里它覆盖的位置都由更晚的盖章说了算），不产生任何销账。' });
+    }
+  }
+
+  var ok = path.length === P;
+  if (ok) {
+    var ans = path.slice().reverse();
+    pushF({ phase: 'done', title: '终判通过：size ' + path.length + ' == P ' + P, text: '处理落点数 = ' + path.length + ' = n-m+1，且 ' + n + ' 个位置全部抹光——<b>每个位置都有落点替它写终值</b> ✓。倒推处理序 [' + path.join(', ') + '] → <b>反转</b> → 盖章顺序 [' + ans.join(', ') + ']。' });
+    var cells = new Array(n).fill('?');
+    for (var r = 0; r < ans.length; r++) {
+      var at = ans[r], over = [];
+      for (var w = 0; w < m; w++) {
+        var pp = at + w;
+        if (cells[pp] !== '?' && cells[pp] !== s[w]) over.push(pp);
+        cells[pp] = s[w];
+      }
+      pushF({ phase: 'replay', replay: { k: r + 1, at: at, seq: cells.slice(), over: over.slice() }, title: '正向重放 第 ' + (r + 1) + ' 步：盖位置 ' + at, text: '印章「' + stamp + '」写入位置 ' + at + ' ~ ' + (at + m - 1) + (over.length ? '——<span class="r">覆盖</span>了旧字符（位置 ' + over.join('、') + '）' : '') + (r + 1 === ans.length ? '。' : '。后盖吃先盖，这正是覆盖规则。') });
+    }
+    pushF({ phase: 'final', replay: { k: ans.length, at: -1, seq: cells.slice(), over: [] }, title: '重放完成', text: '最终序列 == target「' + target + '」✓。答案 <b>[' + ans.join(', ') + ']</b>（合法解不唯一，题目收任意解；注释里的 [2,0] 也是对的）。' });
+  } else {
+    var stuck = [], unvisited = [];
+    for (var u = 0; u < P; u++) {
+      if (path.indexOf(u) < 0) {
+        var debts = [];
+        for (var d = 0; d < m; d++) if (!match[u][d] && !visited[u + d]) debts.push(u + d);
+        stuck.push('落点 ' + u + '（欠位置 ' + (debts.join('、') || '无') + ' 的账）');
+      }
+    }
+    for (var v = 0; v < n; v++) if (!visited[v]) unvisited.push(v);
+    pushF({ phase: 'fail', title: '终判失败：size ' + path.length + ' != P ' + P, text: '队列空了，仍有落点没被处理：' + stuck.join('；') + '。这些位置（' + (unvisited.join('、') || '无') + '）永远等不到抹除——能覆盖它们的落点自己被这些位置卡着 → <b>鸡生蛋死锁</b>。返回 <span class="r">[]</span>。' });
+  }
+  return { frames: frames, ok: ok, ans: ok ? path.slice().reverse() : [] };
+}
+/*__JS_RENDER__*/
+var CUR = null;   // 当前例子数据
+var FRAMES = [], IDX = 0, AUTO_TIMER = null;
+
+var $ = function (id) { return document.getElementById(id); };
+var stage, cellEls = [], cardEls = [];
+
+function loadExample(stamp, target) {
+  var res = buildFrames(stamp, target);
+  CUR = { stamp: stamp, target: target, m: stamp.length, n: target.length, P: target.length - stamp.length + 1, frames: res.frames, ok: res.ok, ans: res.ans };
+  FRAMES = res.frames; IDX = 0;
+  buildDom();
+  render();
+}
+
+function buildDom() {
+  var s = CUR.stamp.split(''), t = CUR.target.split('');
+  var chip = $('stampChip'); chip.innerHTML = '';
+  for (var c = 0; c < s.length; c++) { var it = document.createElement('i'); it.textContent = s[c]; chip.appendChild(it); }
+  var cells = $('cells'); cells.innerHTML = ''; cellEls = [];
+  for (var p = 0; p < CUR.n; p++) {
+    var d = document.createElement('div'); d.className = 'cell';
+    d.innerHTML = '<span class="ch">' + t[p] + '</span><span class="idx">' + p + '</span>';
+    cells.appendChild(d); cellEls.push(d);
+  }
+  var cards = $('cards'); cards.innerHTML = ''; cardEls = [];
+  for (var i = 0; i < CUR.P; i++) {
+    var cd = document.createElement('div'); cd.className = 'pcard';
+    var mini = '';
+    for (var j = 0; j < CUR.m; j++) {
+      var okc = t[i + j] === s[j];
+      mini += '<div class="mc ' + (okc ? 'g' : 'r') + '">' + s[j] + '</div>';
+    }
+    cd.innerHTML = '<div class="ph"><span>落点 ' + i + '</span><span class="badge">?</span></div>'
+      + '<div class="mini">' + mini + '</div>'
+      + '<div class="ft">足迹 ' + i + ' ~ ' + (i + CUR.m - 1) + '</div>'
+      + '<div class="status">待命</div>';
+    (function (idx) {
+      cd.onmouseenter = function () { if (CUR.frames[IDX] && CUR.frames[IDX].phase !== 'replay' && CUR.frames[IDX].phase !== 'final') { for (var q = idx; q < idx + CUR.m; q++) cellEls[q].classList.add('fp-ring'); } };
+      cd.onmouseleave = function () { render(); };
+    })(i);
+    cards.appendChild(cd); cardEls.push(cd);
+  }
+}
+
+function render() {
+  if (!FRAMES.length) return;
+  var fr = FRAMES[IDX], snap = fr.snap, s = CUR.stamp.split(''), t = CUR.target.split('');
+  var PHASE_LB = { intro: '引入', build: '建账', seed: '播种', pop: '盖章/抹除', erase: '销账', done: '终判', replay: '正向重放', final: '收官', fail: '终判' };
+  $('stepBadge').textContent = '第 ' + (IDX + 1) + ' / ' + FRAMES.length + ' 步 · ' + (PHASE_LB[fr.phase] || fr.phase);
+  $('stepTitle').textContent = fr.title;
+  $('stepText').innerHTML = fr.text;
+
+  for (var p = 0; p < CUR.n; p++) {
+    var el = cellEls[p], ch = el.querySelector('.ch');
+    el.className = 'cell';
+    if (fr.phase === 'replay' || fr.phase === 'final') {
+      ch.textContent = fr.replay.seq[p];
+      if (fr.replay.over && fr.replay.over.indexOf(p) >= 0) el.classList.add('stamp-over');
+      else if (fr.replay.at >= 0 && p >= fr.replay.at && p < fr.replay.at + CUR.m) el.classList.add('stamp-new');
+    } else {
+      ch.textContent = snap.visited[p] ? '？' : t[p];
+      if (snap.visited[p]) el.classList.add('erased');
+    }
+    if (fr.phase === 'build' && fr.buildIdx >= 0 && p >= fr.buildIdx && p < fr.buildIdx + CUR.m) {
+      el.classList.add(t[fr.buildIdx + (p - fr.buildIdx)] === s[p - fr.buildIdx] ? 'm-green' : 'm-red');
+    }
+    if ((fr.phase === 'pop' || fr.phase === 'erase') && fr.cur >= 0 && p >= fr.cur && p < fr.cur + CUR.m) el.classList.add('fp-ring');
+    if (fr.phase === 'erase' && fr.erasePos === p) el.classList.add('erase-flash');
+  }
+
+  for (var i = 0; i < CUR.P; i++) {
+    var cd = cardEls[i];
+    var badge = cd.querySelector('.badge');
+    badge.textContent = snap.indeg[i];
+    badge.className = 'badge' + (snap.indeg[i] === 0 ? ' zero' : '');
+    var stEl = cd.querySelector('.status');
+    cd.className = 'pcard';
+    var inqPos = -1;
+    for (var q = snap.qHead; q < snap.queueArr.length; q++) if (snap.queueArr[q] === i) { inqPos = q; break; }
+    if (snap.processed.indexOf(i) >= 0) { cd.classList.add('done'); stEl.textContent = '✓ 已处理'; }
+    else if (inqPos >= 0) { cd.classList.add('inq'); stEl.textContent = '队列中'; }
+    else stEl.textContent = '待命';
+    if (fr.cur === i && (fr.phase === 'pop' || fr.phase === 'erase')) { cd.classList.add('cur'); stEl.textContent = '正在处理'; }
+    if (fr.buildIdx === i && fr.phase === 'build') { cd.classList.add('buildhl'); stEl.textContent = '建账中'; }
+  }
+
+  var qh = $('queueChips'); qh.innerHTML = '';
+  for (var qq = 0; qq < snap.queueArr.length; qq++) {
+    if (qq === snap.qHead) { var ar = document.createElement('span'); ar.className = 'qarrow'; ar.textContent = '▶'; qh.appendChild(ar); }
+    var chEl = document.createElement('span'); chEl.className = 'qchip' + (qq < snap.qHead ? ' used' : '');
+    chEl.textContent = snap.queueArr[qq];
+    qh.appendChild(chEl);
+  }
+  if (snap.qHead >= snap.queueArr.length) { var ar2 = document.createElement('span'); ar2.className = 'qarrow'; ar2.textContent = '■'; qh.appendChild(ar2); }
+  $('sizeStat').textContent = 'size = ' + snap.processed.length + ' / ' + CUR.P;
+
+  var rb = $('resultBar'); rb.innerHTML = '';
+  var lb = document.createElement('span'); lb.textContent = '处理序（倒推）：'; rb.appendChild(lb);
+  for (var pr = 0; pr < snap.processed.length; pr++) { var a1 = document.createElement('span'); a1.className = 'achip p'; a1.textContent = snap.processed[pr]; rb.appendChild(a1); }
+  if (CUR.ok) {
+    var a2 = document.createElement('span'); a2.className = 'arrow'; a2.textContent = ' → 反转 → 盖章顺序：'; rb.appendChild(a2);
+    for (var an = 0; an < CUR.ans.length; an++) { var a3 = document.createElement('span'); a3.className = 'achip'; a3.textContent = CUR.ans[an]; rb.appendChild(a3); }
+  } else if (fr.phase === 'fail') {
+    var a4 = document.createElement('span'); a4.className = 'arrow'; a4.textContent = ' → 返回：'; rb.appendChild(a4);
+    var a5 = document.createElement('span'); a5.className = 'achip fail'; a5.textContent = '[]'; rb.appendChild(a5);
+  }
+  drawEdges(snap.edges);
+  $('btnPrev').disabled = IDX === 0;
+  $('btnNext').disabled = IDX === FRAMES.length - 1;
+}
+
+function drawEdges(edges) {
+  var svg = $('edgesSvg'); svg.innerHTML = '';
+  var rect = stage.getBoundingClientRect();
+  for (var e = 0; e < edges.length; e++) {
+    var p = edges[e][0], i = edges[e][1];
+    var c = cellEls[p].getBoundingClientRect();
+    var cd = cardEls[i].getBoundingClientRect();
+    var x1 = c.left + c.width / 2 - rect.left, y1 = c.bottom - rect.top + 2;
+    var x2 = cd.left + cd.width / 2 - rect.left, y2 = cd.top - rect.top - 2;
+    var my = (y1 + y2) / 2;
+    var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+    path.setAttribute('d', 'M ' + x1 + ' ' + y1 + ' C ' + x1 + ' ' + my + ', ' + x2 + ' ' + my + ', ' + x2 + ' ' + y2);
+    path.setAttribute('stroke', '#e08a3c'); path.setAttribute('fill', 'none');
+    path.setAttribute('stroke-width', '2'); path.setAttribute('opacity', '0.75');
+    svg.appendChild(path);
+    var dot = document.createElementNS('http://www.w3.org/2000/svg', 'circle');
+    dot.setAttribute('cx', x1); dot.setAttribute('cy', y1); dot.setAttribute('r', '3.2'); dot.setAttribute('fill', '#e08a3c');
+    svg.appendChild(dot);
+  }
+}
+
+window.addEventListener('resize', function () { if (FRAMES.length) drawEdges(FRAMES[IDX].snap.edges); });
+/*__JS_CTRL__*/
+var EXAMPLES = [
+  { name: '课程例 stamp=abc · target=abcbc（成功）', stamp: 'abc', target: 'abcbc' },
+  { name: '覆盖例 stamp=ab · target=abab（成功·看覆盖）', stamp: 'ab', target: 'abab' },
+  { name: '死锁例 stamp=ab · target=bab（无解）', stamp: 'ab', target: 'bab' }
+];
+
+stage = $('stage');
+var exSel = $('exSel');
+EXAMPLES.forEach(function (ex, i) { var o = document.createElement('option'); o.value = i; o.textContent = ex.name; exSel.appendChild(o); });
+exSel.onchange = function () { stopAuto(); loadExample(EXAMPLES[+exSel.value].stamp, EXAMPLES[+exSel.value].target); };
+
+$('btnLoad').onclick = function () {
+  var st = $('inStamp').value.trim(), tg = $('inTarget').value.trim();
+  if (!/^[a-z]+$/.test(st) || !/^[a-z]+$/.test(tg) || !st.length || !tg.length || st.length > tg.length || tg.length > 16) {
+    $('selfcheck').textContent = '自定义输入无效（需小写字母、1 ≤ stamp ≤ target ≤ 16）';
+    return;
+  }
+  stopAuto();
+  loadExample(st, tg);
+};
+
+$('btnReset').onclick = function () { stopAuto(); IDX = 0; render(); };
+$('btnNext').onclick = function () { if (IDX < FRAMES.length - 1) { IDX++; render(); } };
+$('btnPrev').onclick = function () { if (IDX > 0) { IDX--; render(); } };
+$('btnAuto').onclick = function () {
+  if (AUTO_TIMER) { stopAuto(); return; }
+  $('btnAuto').classList.add('on'); $('btnAuto').textContent = '停止';
+  AUTO_TIMER = setInterval(function () {
+    if (IDX < FRAMES.length - 1) { IDX++; render(); } else { stopAuto(); }
+  }, 2300);
+};
+function stopAuto() {
+  if (AUTO_TIMER) { clearInterval(AUTO_TIMER); AUTO_TIMER = null; }
+  $('btnAuto').classList.remove('on'); $('btnAuto').textContent = '自动播放';
+}
+
+document.addEventListener('keydown', function (e) {
+  if (e.key === 'ArrowRight') $('btnNext').onclick();
+  if (e.key === 'ArrowLeft') $('btnPrev').onclick();
+});
+
+(function selfcheck() {
+  function fwdSim(stamp, ans, n) {
+    var cells = new Array(n).fill('?');
+    var s = stamp.split('');
+    for (var k = 0; k < ans.length; k++) for (var j = 0; j < s.length; j++) cells[ans[k] + j] = s[j];
+    return cells.join('');
+  }
+  var seed = 12345, rnd = function (mod) { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % mod; };
+  var pass = 0, tot = 0;
+  for (var t = 0; t < 500; t++) {
+    var m = 1 + rnd(4), n = m + rnd(6);
+    var st = '', tg = '';
+    for (var a = 0; a < m; a++) st += String.fromCharCode(97 + rnd(3));
+    for (var b = 0; b < n; b++) tg += String.fromCharCode(97 + rnd(3));
+    var core = solveCore(st, tg);
+    var bf = buildFrames(st, tg);
+    tot++;
+    var good = core.ok === bf.ok && JSON.stringify(core.ans) === JSON.stringify(bf.ans);
+    if (good && core.ok) good = fwdSim(st, core.ans, n) === tg && core.ans.length <= 10 * n;
+    if (good) pass++;
+  }
+  for (var e2 = 0; e2 < EXAMPLES.length; e2++) {
+    var ex = EXAMPLES[e2];
+    var c2 = solveCore(ex.stamp, ex.target);
+    var b2 = buildFrames(ex.stamp, ex.target);
+    tot++;
+    if (c2.ok === b2.ok && JSON.stringify(c2.ans) === JSON.stringify(b2.ans) && (!c2.ok || fwdSim(ex.stamp, c2.ans, ex.target.length) === ex.target)) pass++;
+  }
+  $('selfcheck').textContent = '内置自检 ' + pass + '/' + tot + (pass === tot ? ' ✓' : ' ✗');
+})();
+
+loadExample(EXAMPLES[0].stamp, EXAMPLES[0].target);
+</script>
+</body>
+</html>
