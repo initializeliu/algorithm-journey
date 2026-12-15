@@ -1,0 +1,1253 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>class062 Code05 二维接雨水（LC407）· 3D 围墙收缩与小根堆动画</title>
+<style>
+  :root {
+    --bg: #0b1220;
+    --panel: #141e31;
+    --panel2: #0e1626;
+    --border: #263652;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --blue: #38bdf8;
+    --blueDeep: #2563eb;
+    --cyan: #22d3ee;
+    --gold: #fbbf24;
+    --orange: #fb923c;
+    --green: #4ade80;
+    --purple: #a78bfa;
+    --red: #f87171;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background:
+      radial-gradient(960px 440px at 10% -10%, rgba(56, 189, 248, .12), transparent 60%),
+      radial-gradient(840px 420px at 94% 0%, rgba(251, 191, 36, .08), transparent 55%),
+      var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    padding: 18px 22px 40px;
+    min-height: 100vh;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; }
+
+  header { margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 10px; }
+  h1 { font-size: 21px; color: #f1f5f9; letter-spacing: .3px; }
+  h1 .badge {
+    font-size: 11.5px; color: var(--cyan); font-weight: 600;
+    background: rgba(34, 211, 238, .12); border: 1px solid rgba(34, 211, 238, .3);
+    border-radius: 99px; padding: 2px 10px; margin-left: 8px; vertical-align: 2px;
+  }
+  .sub { font-size: 12.5px; color: var(--muted); margin-top: 4px; line-height: 1.6; }
+
+  .intro3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-bottom: 12px; }
+  @media (max-width: 900px) { .intro3 { grid-template-columns: 1fr; } }
+  .icard {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 11px;
+    padding: 10px 13px; font-size: 12.5px; line-height: 1.65; color: #cbd5e1;
+  }
+  .icard b { color: #f8fafc; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 700; padding: 2px 9px; border-radius: 99px; margin-bottom: 5px; }
+  .t1 { background: rgba(56, 189, 248, .14); color: var(--blue); }
+  .t2 { background: rgba(251, 191, 36, .14); color: var(--gold); }
+  .t3 { background: rgba(74, 222, 128, .14); color: var(--green); }
+
+  .toolbar {
+    display: flex; gap: 8px; align-items: center; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 10px 13px; margin-bottom: 12px;
+  }
+  .toolbar label { font-size: 12.5px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; }
+  select, input[type=range] {
+    background: var(--panel2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 7px; padding: 6px 9px; font-size: 12.5px;
+  }
+  input[type=range] { padding: 0; accent-color: var(--blue); }
+  button {
+    background: #23334e; color: #eaf2fa; border: 1px solid #354b6e;
+    border-radius: 8px; padding: 6px 13px; font-size: 12.5px; cursor: pointer;
+    transition: all .15s; font-weight: 500;
+  }
+  button:hover:not(:disabled) { background: #2d4368; border-color: #4c6996; }
+  button:disabled { opacity: .35; cursor: not-allowed; }
+  button.primary { background: var(--blueDeep); border-color: #3b82f6; font-weight: 600; }
+  button.primary:hover:not(:disabled) { background: #1d4ed8; }
+  button.playing { background: #b45309; border-color: #f59e0b; color: #fffbeb; }
+  button.edit-on { background: #0f766e; border-color: #14b8a6; color: #f0fdfa; }
+  .sep { width: 1px; height: 22px; background: var(--border); margin: 0 2px; }
+  .chk { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; user-select: none; }
+  .chk input { accent-color: var(--cyan); cursor: pointer; }
+
+  .narr {
+    background: linear-gradient(135deg, #172338, #121b2d);
+    border: 1px solid #304466; border-radius: 12px;
+    padding: 12px 15px; margin-bottom: 12px;
+    display: flex; gap: 14px; align-items: flex-start; justify-content: space-between; flex-wrap: wrap;
+  }
+  .narr-main { flex: 1; min-width: 300px; }
+  .step-top { display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap; }
+  #stepBadge {
+    font-size: 11px; font-weight: 700; color: var(--cyan);
+    background: rgba(34, 211, 238, .12); border: 1px solid rgba(34, 211, 238, .28);
+    border-radius: 99px; padding: 2px 10px; font-family: Consolas, monospace;
+  }
+  #stepPhase { font-size: 11px; color: var(--gold); background: rgba(251, 191, 36, .12); border-radius: 99px; padding: 2px 9px; font-weight: 600; }
+  #stepTitle { font-size: 15px; font-weight: 700; color: #f8fafc; margin-bottom: 4px; }
+  #stepText { font-size: 13px; line-height: 1.72; color: #cbd5e1; }
+  #stepText b { color: var(--gold); }
+  #stepText .bl { color: var(--blue); font-weight: 700; }
+  #stepText .gn { color: var(--green); font-weight: 700; }
+  #stepText .rd { color: var(--red); font-weight: 700; }
+  #stepText code {
+    background: rgba(15, 23, 42, .85); border: 1px solid #334155; color: #7dd3fc;
+    border-radius: 5px; padding: 1px 6px; font-family: Consolas, monospace; font-size: 12px;
+  }
+  .metrics { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mbox {
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 12px; min-width: 96px; text-align: center;
+  }
+  .mbox span { display: block; font-size: 10.5px; color: var(--muted); margin-bottom: 3px; }
+  .mbox strong { font-size: 20px; font-family: Consolas, monospace; font-weight: 800; color: #f8fafc; }
+  .mbox.water strong { color: var(--blue); }
+  .mbox.wall strong { color: var(--gold); }
+  .mbox.delta strong { color: var(--green); }
+
+  .main-grid { display: grid; grid-template-columns: minmax(520px, 1.45fr) minmax(320px, 1fr); gap: 12px; align-items: start; }
+  @media (max-width: 1020px) { .main-grid { grid-template-columns: 1fr; } }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 13px;
+    padding: 12px 14px; box-shadow: 0 8px 26px rgba(2, 8, 22, .35);
+  }
+  .panel-hd { display: flex; justify-content: space-between; align-items: center; margin-bottom: 9px; gap: 8px; flex-wrap: wrap; }
+  .panel-hd h2 { font-size: 13px; font-weight: 700; color: #cbd5e1; letter-spacing: .5px; }
+  .panel-hd .hint { font-size: 11.5px; color: var(--dim); }
+
+  .canvas-box {
+    position: relative; width: 100%; height: 470px;
+    border-radius: 10px; overflow: hidden;
+    background: radial-gradient(circle at 50% 35%, #16243d 0%, #0b1323 78%);
+    border: 1px solid #22324d;
+    cursor: grab;
+    user-select: none;
+  }
+  .canvas-box:active { cursor: grabbing; }
+  #isoCanvas { width: 100%; height: 100%; display: block; }
+  .cam-bar {
+    position: absolute; right: 10px; bottom: 10px;
+    display: flex; gap: 6px; align-items: center;
+    background: rgba(11, 18, 32, .8); backdrop-filter: blur(6px);
+    border: 1px solid rgba(56, 189, 248, .22); border-radius: 9px; padding: 5px 8px;
+  }
+  .cam-bar button { padding: 3px 8px; font-size: 11.5px; border-radius: 6px; }
+  .legend {
+    display: flex; gap: 12px; flex-wrap: wrap; margin-top: 9px;
+    font-size: 11.5px; color: var(--muted); align-items: center;
+  }
+  .lg { display: inline-flex; align-items: center; gap: 5px; }
+  .sw { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+
+  .scrubber {
+    margin-top: 10px; display: flex; align-items: center; gap: 10px;
+    background: var(--panel2); border: 1px solid var(--border); border-radius: 9px; padding: 7px 11px;
+  }
+  .scrubber input[type=range] { flex: 1; }
+  .scrubber span { font-size: 11.5px; color: var(--muted); font-family: Consolas, monospace; min-width: 72px; text-align: right; }
+
+  .side-stack { display: flex; flex-direction: column; gap: 12px; }
+
+  /* 2D Grid */
+  .grid-wrap { display: flex; justify-content: center; overflow-x: auto; padding: 4px 0; }
+  .g2d { display: grid; gap: 5px; }
+  .gcell {
+    width: 58px; height: 58px; border-radius: 8px; position: relative;
+    background: #172235; border: 1.5px solid #2b3e5e;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    cursor: pointer; transition: transform .15s, border-color .2s, background .2s, box-shadow .2s;
+    user-select: none;
+  }
+  .gcell:hover { transform: translateY(-2px); border-color: #60a5fa; }
+  .gcell .coord { position: absolute; top: 3px; left: 5px; font-size: 9px; color: #64748b; font-family: Consolas, monospace; }
+  .gcell .hv { font-size: 16px; font-weight: 800; font-family: Consolas, monospace; color: #e2e8f0; line-height: 1.1; }
+  .gcell .wv { font-size: 10px; font-family: Consolas, monospace; color: var(--dim); margin-top: 2px; }
+  .gcell .plus {
+    position: absolute; top: 2px; right: 4px; font-size: 9.5px; font-weight: 800;
+    color: #38bdf8; font-family: Consolas, monospace;
+  }
+  .gcell.st-wall {
+    background: rgba(251, 191, 36, .12); border-color: rgba(251, 191, 36, .68);
+  }
+  .gcell.st-wall .wv { color: var(--gold); font-weight: 700; }
+  .gcell.st-popped {
+    background: rgba(249, 115, 22, .24); border-color: #f59e0b;
+    box-shadow: 0 0 0 2px rgba(251, 191, 36, .45), 0 0 14px rgba(251, 191, 36, .4);
+  }
+  .gcell.st-popped .wv { color: #fde68a; font-weight: 800; }
+  .gcell.st-nb {
+    background: rgba(34, 211, 238, .22); border-color: var(--cyan);
+    box-shadow: 0 0 0 2px rgba(34, 211, 238, .4), 0 0 14px rgba(34, 211, 238, .35);
+  }
+  .gcell.st-nb .wv { color: #a5f3fc; font-weight: 800; }
+  .gcell.st-done {
+    background: rgba(30, 58, 95, .45); border-color: #29466b;
+  }
+  .gcell.st-done.has-water {
+    background: linear-gradient(180deg, rgba(56, 189, 248, .22), rgba(30, 64, 175, .28));
+    border-color: rgba(56, 189, 248, .52);
+  }
+  .gcell.st-done .wv { color: #7dd3fc; }
+  .gcell.st-hover { outline: 2px solid #fff; outline-offset: 1px; }
+  .edit-tip {
+    margin-top: 7px; font-size: 11.5px; color: var(--cyan);
+    background: rgba(15, 118, 110, .18); border: 1px solid rgba(20, 184, 166, .35);
+    border-radius: 8px; padding: 6px 10px; display: none; line-height: 1.5;
+  }
+  .edit-tip.on { display: block; }
+
+  /* Min-Heap View */
+  .heap-box {
+    background: var(--panel2); border: 1px dashed #354c73; border-radius: 10px;
+    padding: 9px 10px; max-height: 196px; overflow-y: auto;
+  }
+  .heap-list { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .hchip {
+    background: #172338; border: 1.5px solid #354b6e; border-radius: 8px;
+    padding: 5px 8px; font-family: Consolas, monospace; font-size: 11.5px;
+    display: flex; align-items: center; gap: 6px; position: relative; transition: all .2s;
+  }
+  .hchip.min {
+    border-color: var(--gold); background: rgba(251, 191, 36, .16);
+    box-shadow: 0 0 10px rgba(251, 191, 36, .25);
+  }
+  .hchip.just-in {
+    border-color: var(--cyan); background: rgba(34, 211, 238, .18);
+    box-shadow: 0 0 10px rgba(34, 211, 238, .28);
+  }
+  .hchip .hc-pos { color: var(--muted); font-size: 11px; }
+  .hchip .hc-w { color: var(--gold); font-weight: 800; font-size: 13px; }
+  .hchip .hc-tag {
+    font-size: 9.5px; padding: 1px 5px; border-radius: 4px; font-weight: 700;
+    background: var(--gold); color: #0b1220;
+  }
+  .hchip.just-in .hc-tag { background: var(--cyan); color: #082f49; }
+  .heap-empty { font-size: 12px; color: var(--dim); padding: 6px 2px; }
+
+  .code-note {
+    margin-top: 10px; background: var(--panel2); border: 1px solid var(--border);
+    border-radius: 10px; padding: 9px 11px; font-size: 11.5px; color: var(--muted); line-height: 1.7;
+  }
+  .code-note b { color: #e2e8f0; }
+  .code-note code { color: #7dd3fc; font-family: Consolas, monospace; }
+
+  footer { margin-top: 14px; text-align: center; font-size: 11.5px; color: var(--dim); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>二维接雨水（LC407）<span class="badge">3D 围墙收缩 · 小根堆 BFS</span></h1>
+      <div class="sub">拖动 3D 画布可 360° 旋转视角；建议先走「示例 1」，再切「拐弯漏水陷阱」和「一维退化桥」，最后点「编辑地形」亲手凿缺口试试！</div>
+    </div>
+  </header>
+
+  <div class="intro3">
+    <div class="icard"><span class="tag t1">① 换视角：从外往里收</span><br>站里面往外找逃逸路径太乱；改为<b>从最外圈围墙向内收缩</b>——外圈自己存不住水，先全部放进<b>小根堆</b>当初始防线。</div>
+    <div class="icard"><span class="tag t2">② 挑短板：最矮墙先发言</span><br>每次只弹出围墙里<b>水线最矮</b>的格子 <b>w</b>：其余围墙全 ≥ w，水绝不可能从别处漏得更低，所以它旁边的未访问邻居水位立刻封死！</div>
+    <div class="icard"><span class="tag t3">③ 筑新墙：max(w, h) 顶替上岗</span><br>若邻居 <b>h &lt; w</b>，灌水 <b>w − h</b> 后水面平齐成新墙 <b>w</b>；若 <b>h ≥ w</b>，接水 0，自己成更高新墙 <b>h</b>。一句话：新水线 = <b>max(w, h)</b>，入堆标 visited。</div>
+  </div>
+
+  <div class="toolbar">
+    <label>预设地形：
+      <select id="presetSel"></select>
+    </label>
+    <button id="btnEdit">✏️ 编辑地形</button>
+    <button id="btnRand">🎲 随机碗状地形</button>
+    <div class="sep"></div>
+    <button id="btnReset">⏮ 重置</button>
+    <button id="btnPrev">◀ 上一步</button>
+    <button id="btnNext" class="primary">下一步 ▶</button>
+    <button id="btnAuto">▶ 自动播放</button>
+    <button id="btnEnd">⏭ 终态</button>
+    <div class="sep"></div>
+    <label>速度：
+      <input id="speedRange" type="range" min="150" max="1400" step="50" value="650" style="width:86px">
+    </label>
+    <label class="chk" title="取消勾选可观看每一个角落/无未访问邻居格子的完整出堆过程">
+      <input id="chkSkipIdle" type="checkbox" checked> 折叠无新邻居的出堆
+    </label>
+  </div>
+
+  <div class="narr">
+    <div class="narr-main">
+      <div class="step-top">
+        <span id="stepBadge">STEP 0 / 0</span>
+        <span id="stepPhase">准备就绪</span>
+      </div>
+      <div id="stepTitle"></div>
+      <div id="stepText"></div>
+    </div>
+    <div class="metrics">
+      <div class="mbox wall"><span>当前最矮短板 w</span><strong id="mMinW">-</strong></div>
+      <div class="mbox delta"><span>本步新增积水</span><strong id="mDelta">+0</strong></div>
+      <div class="mbox water"><span>累计总接水量</span><strong id="mTotal">0</strong></div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="panel">
+      <div class="panel-hd">
+        <h2>3D 立体地形与水线演化（鼠标左键拖曳旋转）</h2>
+        <span class="hint">虚线水环 = 当前弹出的全局最矮短板 w</span>
+      </div>
+      <div class="canvas-box" id="canvasBox">
+        <canvas id="isoCanvas"></canvas>
+        <div class="cam-bar">
+          <button id="btnRotL" title="逆时针转 45°">↺ 左转</button>
+          <button id="btnRotR" title="顺时针转 45°">↻ 右转</button>
+          <button id="btnCamReset">归位</button>
+          <label class="chk" style="margin-left:4px">
+            <input id="chkWaterPlane" type="checkbox" checked> 显示短板水位参考
+          </label>
+        </div>
+      </div>
+      <div class="scrubber">
+        <input id="stepSlider" type="range" min="0" max="0" value="0">
+        <span id="sliderLabel">0 / 0</span>
+      </div>
+      <div class="legend">
+        <span class="lg"><i class="sw" style="background:#64748b"></i>地形柱子（未访问）</span>
+        <span class="lg"><i class="sw" style="background:#fbbf24"></i>当前围墙（在小根堆中）</span>
+        <span class="lg"><i class="sw" style="background:#f97316"></i>刚弹出的最矮短板</span>
+        <span class="lg"><i class="sw" style="background:#22d3ee"></i>正在结算的新邻居</span>
+        <span class="lg"><i class="sw" style="background:#38bdf8"></i>已蓄满的雨水（w − h）</span>
+      </div>
+    </div>
+
+    <div class="side-stack">
+      <div class="panel">
+        <div class="panel-hd">
+          <h2>2D 平面对照图（格内：柱高 h / 水线 w）</h2>
+          <span class="hint" id="gridHint">悬停高亮对应 3D 柱子</span>
+        </div>
+        <div class="grid-wrap"><div class="g2d" id="grid2d"></div></div>
+        <div class="edit-tip" id="editTip">
+          <b>编辑模式已开启</b>：左键点击格子 <b>+1</b>，右键点击 <b>-1</b>（0~9）。试试把外圈某一格戳低，立刻看整片水线怎么漏！完成后再点一次「编辑地形」退出。
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-hd">
+          <h2>小根堆 · 当前围墙防线（按水线 w 从矮到高）</h2>
+          <span class="hint" id="heapCount">0 个节点</span>
+        </div>
+        <div class="heap-box">
+          <div class="heap-list" id="heapList"></div>
+        </div>
+        <div class="code-note">
+          <b>对应 Java 核心三行（课版完全等价）：</b><br>
+          1. 弹出最矮墙：<code>[r, c, w] = heap.poll()</code><br>
+          2. 扩未访问邻居 <code>(nr, nc)</code>：<code>nw = Math.max(height[nr][nc], w)</code><br>
+          3. 灌水记账：<code>ans += nw - height[nr][nc]</code>（入堆时算与出堆时算总和完全一致）
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <footer>class062 Code05 · 二维接雨水（LC407）交互式可视化 · 算法核心与课版 Java 对拍一致</footer>
+</div>
+
+<script>
+// ===================== 1. 预设地形 =====================
+const PRESETS = [
+  {
+    name: '① 官方示例 1：经典缺口被高墙堵住（3×6，答案 4）',
+    desc: '注意 (0,3)=1 是最矮边界缺口，但它紧挨着的 (1,3)=3 自己够高，进堆后直接把缺口挡住，水线抬升回 3！',
+    grid: [
+      [1, 4, 3, 1, 3, 2],
+      [3, 2, 1, 3, 2, 4],
+      [2, 3, 3, 2, 3, 1]
+    ]
+  },
+  {
+    name: '② 官方示例 2：完美碗状盆地（5×5，答案 10）',
+    desc: '外圈清一色高度 3，像剥洋葱一样一圈圈向中心灌满，8 个 2 接 1 + 中心 1 接 2 = 10。',
+    grid: [
+      [3, 3, 3, 3, 3],
+      [3, 2, 2, 2, 3],
+      [3, 2, 1, 2, 3],
+      [3, 2, 2, 2, 3],
+      [3, 3, 3, 3, 3]
+    ]
+  },
+  {
+    name: '③ 拐弯漏水陷阱：为什么不能只看行/列？（5×5，答案 7）',
+    desc: '左边三格深坑 0 看起来被高墙 6 死死围住，但 (0,3)=2 有条 L 形暗道拐弯通向中心！看水线 2 如何钻进来把深坑水位全拉低到 2（试试编辑地形把 (0,3) 改高成 6，水位瞬间暴涨！）',
+    grid: [
+      [6, 6, 6, 2, 6],
+      [6, 0, 6, 2, 6],
+      [6, 0, 1, 2, 6],
+      [6, 0, 6, 6, 6],
+      [6, 6, 6, 6, 6]
+    ]
+  },
+  {
+    name: '④ 一维退化桥：退化成 class050 双指针！（3×7，答案 8）',
+    desc: '上下两排都是 9 的超高护栏，中间一行就是经典一维接雨水 [3,1,2,0,3,1,4]！看小根堆如何在左右两头轮流挑矮侧向中间夹逼。',
+    grid: [
+      [9, 9, 9, 9, 9, 9, 9],
+      [3, 1, 2, 0, 3, 1, 4],
+      [9, 9, 9, 9, 9, 9, 9]
+    ]
+  },
+  {
+    name: '⑤ 阶梯双湖泊：高低错落的两个蓄水池（5×6，答案 14）',
+    desc: '左侧低洼湖泊被 4 围住（接 5），右侧高海拔天池被 7 围住（接 9）——看小根堆如何先处理完低水线湖，再把水线抬升到高海拔天池！',
+    grid: [
+      [4, 4, 4, 7, 7, 7],
+      [4, 1, 4, 7, 3, 7],
+      [4, 2, 4, 7, 4, 7],
+      [4, 4, 4, 7, 5, 7],
+      [4, 4, 4, 7, 7, 7]
+    ]
+  }
+];
+
+// ===================== 2. 纯算法核心（支持与 Java 对拍） =====================
+class MinHeap {
+  constructor() { this.a = []; }
+  get size() { return this.a.length; }
+  push(item) {
+    const a = this.a;
+    a.push(item);
+    let i = a.length - 1;
+    while (i > 0) {
+      const p = (i - 1) >> 1;
+      if (this._less(a[i], a[p])) {
+        [a[i], a[p]] = [a[p], a[i]];
+        i = p;
+      } else break;
+    }
+  }
+  pop() {
+    const a = this.a;
+    const top = a[0];
+    const last = a.pop();
+    if (a.length > 0) {
+      a[0] = last;
+      let i = 0;
+      const n = a.length;
+      while (true) {
+        let l = (i << 1) + 1, r = l + 1, s = i;
+        if (l < n && this._less(a[l], a[s])) s = l;
+        if (r < n && this._less(a[r], a[s])) s = r;
+        if (s !== i) { [a[i], a[s]] = [a[s], a[i]]; i = s; }
+        else break;
+      }
+    }
+    return top;
+  }
+  _less(x, y) {
+    if (x.w !== y.w) return x.w < y.w;
+    if (x.r !== y.r) return x.r < y.r;
+    return x.c < y.c;
+  }
+  sortedCopy() {
+    return this.a.slice().sort((x, y) => this._less(x, y) ? -1 : 1);
+  }
+}
+
+function solveTrapRainWater(height) {
+  const n = height.length, m = height[0].length;
+  const heap = new MinHeap();
+  const vis = Array.from({ length: n }, () => new Uint8Array(m));
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      if (i === 0 || i === n - 1 || j === 0 || j === m - 1) {
+        heap.push({ r: i, c: j, w: height[i][j] });
+        vis[i][j] = 1;
+      }
+    }
+  }
+  const dirs = [-1, 0, 1, 0, -1];
+  let ans = 0;
+  while (heap.size > 0) {
+    const { r, c, w } = heap.pop();
+    ans += w - height[r][c];
+    for (let d = 0; d < 4; d++) {
+      const nr = r + dirs[d], nc = c + dirs[d + 1];
+      if (nr >= 0 && nr < n && nc >= 0 && nc < m && !vis[nr][nc]) {
+        vis[nr][nc] = 1;
+        heap.push({ r: nr, c: nc, w: Math.max(height[nr][nc], w) });
+      }
+    }
+  }
+  return ans;
+}
+
+// ===================== 3. 步骤录制器 =====================
+function buildSteps(grid, skipIdle, presetDesc) {
+  const n = grid.length, m = grid[0].length;
+  const dirs = [-1, 0, 1, 0, -1];
+  const dirNames = ['上', '右', '下', '左'];
+  const steps = [];
+
+  // state: 'unvisited' | 'wall' | 'done'
+  const status = Array.from({ length: n }, () => Array(m).fill('unvisited'));
+  const waterLine = Array.from({ length: n }, (_, i) => grid[i].slice());
+  const heap = new MinHeap();
+  let total = 0;
+
+  const snap = (extra) => {
+    steps.push({
+      status: status.map(row => row.slice()),
+      waterLine: waterLine.map(row => row.slice()),
+      heap: heap.sortedCopy(),
+      total,
+      popped: null,
+      neighbor: null,
+      justAddedKey: null,
+      minW: null,
+      delta: 0,
+      ...extra
+    });
+  };
+
+  const hintHtml = presetDesc ? `<br><b>本例看点：</b>${presetDesc}` : '';
+  snap({
+    phase: '初始地形',
+    title: '观察原始地形：如果从里往外看，水会拐弯，很难算',
+    text: `这是一张 <b>${n} × ${m}</b> 的地形图。水只能往上下左右流动，流到最外圈就会漏出矩阵；我们改从<b>最外圈围墙</b>往里收拢！${hintHtml}`
+  });
+
+  // 边界入堆
+  let borderCount = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      if (i === 0 || i === n - 1 || j === 0 || j === m - 1) {
+        status[i][j] = 'wall';
+        waterLine[i][j] = grid[i][j];
+        heap.push({ r: i, c: j, w: grid[i][j] });
+        borderCount++;
+      }
+    }
+  }
+  const firstMin = heap.size > 0 ? heap.sortedCopy()[0] : null;
+  snap({
+    phase: '构建初始防线',
+    title: `最外一圈共 ${borderCount} 个格子全部入小根堆，标记 visited`,
+    minW: firstMin ? firstMin.w : 0,
+    text: `边界格子紧挨外部空地，自己存不住水，初始水线就是自身柱高 <code>w = h</code>。<br>看右侧小根堆：此刻整圈围墙的<b>最矮短板</b>是 <b>(${firstMin.r},${firstMin.c})</b>，水线 <b>w = ${firstMin.w}</b>。下一步就从它下手！`
+  });
+
+  let skippedCount = 0;
+
+  while (heap.size > 0) {
+    const cur = heap.pop();
+    const { r, c, w } = cur;
+    // 先找未访问的邻居
+    const unvisitedNbs = [];
+    for (let d = 0; d < 4; d++) {
+      const nr = r + dirs[d], nc = c + dirs[d + 1];
+      if (nr >= 0 && nr < n && nc >= 0 && nc < m && status[nr][nc] === 'unvisited') {
+        unvisitedNbs.push({ r: nr, c: nc, dir: dirNames[d] });
+      }
+    }
+
+    if (unvisitedNbs.length === 0) {
+      status[r][c] = 'done';
+      skippedCount++;
+      if (!skipIdle) {
+        snap({
+          phase: '围墙功成身退',
+          title: `弹出最矮短板 (${r},${c}) [w=${w}]：四周已无未访问邻居`,
+          popped: cur,
+          minW: w,
+          text: `虽然 <b>(${r},${c})</b> 是当前堆里最矮的墙（水线 <b>${w}</b>），但它上下左右都已经处理过或在矩阵外，没有新土地可扩，直接撤出防线。`
+        });
+      }
+      continue;
+    }
+
+    const skipNote = (skipIdle && skippedCount > 0)
+      ? `<br><span style="color:#64748b">（注：此前自动折叠了 ${skippedCount} 个四周均已访问的纯撤出格子；取消右上角勾选可逐一查看）</span>`
+      : '';
+    skippedCount = 0;
+
+    // 帧 A：弹出最矮短板
+    snap({
+      phase: '挑选全局短板',
+      title: `从堆顶弹出当前最矮短板 (${r},${c})，水线 w = ${w}`,
+      popped: cur,
+      minW: w,
+      text: `关键不变量：此时小根堆里剩下的所有围墙水线都 <b>≥ ${w}</b>，所以无论水怎么拐弯，都绝不可能从别处漏到比 <b>${w}</b> 更低！<br>接下来检查它的 ${unvisitedNbs.length} 个未访问邻居：${unvisitedNbs.map(x => `<code>(${x.r},${x.c})</code>`).join('、')}。${skipNote}`
+    });
+
+    // 帧 B：逐个结算未访问邻居
+    for (const nb of unvisitedNbs) {
+      const nh = grid[nb.r][nb.c];
+      const nw = Math.max(nh, w);
+      const gain = nw - nh;
+      total += gain;
+      waterLine[nb.r][nb.c] = nw;
+      status[nb.r][nb.c] = 'wall';
+      heap.push({ r: nb.r, c: nb.c, w: nw });
+
+      let explain;
+      if (gain > 0) {
+        explain = `邻居 <b>(${nb.r},${nb.c})</b>（在短板${nb.dir}侧）柱高 <b>h = ${nh} &lt; ${w}</b>，是个洼地！<br>被全局最矮防线 <b>w = ${w}</b> 兜住，立刻灌水 <span class="gn">+${gain}</span>（<code>${w} - ${nh}</code>）。灌满后水面齐平于 <b>${nw}</b>，它顶替上岗，以水线 <b>w = ${nw}</b> 进入小根堆成为新围墙！`;
+      } else {
+        explain = `邻居 <b>(${nb.r},${nb.c})</b>（在短板${nb.dir}侧）柱高 <b>h = ${nh} ≥ ${w}</b>，比当前防线还高（或齐平）！<br>它自己存不住水（<span class="bl">+0</span>），但刚好把这侧缺口堵住了——它直接以自身高度 <b>w = ${nw}</b> 入堆，把防线水线抬高！`;
+      }
+
+      snap({
+        phase: gain > 0 ? '灌水并筑新墙' : '高墙封堵缺口',
+        title: gain > 0
+          ? `(${r},${c})[w=${w}] → 洼地 (${nb.r},${nb.c})[h=${nh}]：接水 +${gain}，新墙 w=${nw}`
+          : `(${r},${c})[w=${w}] → 高柱 (${nb.r},${nb.c})[h=${nh}]：接水 0，新墙抬升至 w=${nw}`,
+        popped: cur,
+        neighbor: { r: nb.r, c: nb.c, h: nh, w: nw, gain },
+        justAddedKey: `${nb.r},${nb.c}`,
+        minW: w,
+        delta: gain,
+        text: explain
+      });
+    }
+
+    status[r][c] = 'done';
+  }
+
+  // 最终状态
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) status[i][j] = 'done';
+  }
+  snap({
+    phase: '推演完成',
+    title: `全部格子结算完毕！最多能接住 ${total} 体积的雨水`,
+    minW: '-',
+    text: `所有内部格子都在“首次被全局最矮围墙触碰”的那一刻定死了水位 <code>max(w, h)</code>，每个格子恰好入堆、出堆各一次。<br>时间复杂度 <code>O(m·n·log(m·n))</code>，空间复杂度 <code>O(m·n)</code>。试试点上方 <b>「✏️ 编辑地形」</b> 在外圈戳个缺口，看看水线会怎样连锁反应！`
+  });
+
+  return steps;
+}
+
+// ===================== 4. 应用状态与 UI 引用 =====================
+let grid = PRESETS[0].grid.map(r => r.slice());
+let curDesc = PRESETS[0].desc;
+let steps = [];
+let curIdx = 0;
+let autoTimer = null;
+let editMode = false;
+let hoverCell = null; // { r, c }
+
+// 3D 相机与平滑水位动画状态
+let camYaw = 0.62;    // 弧度（约 35.5°）
+let camPitch = 0.66;  // 仰角
+let targetYaw = camYaw;
+let animWater = [];   // 浮点数组，平滑插值当前显示的每个格子水位
+let animPulse = 0;
+
+const $ = (id) => document.getElementById(id);
+const presetSel = $('presetSel');
+const grid2d = $('grid2d');
+const heapList = $('heapList');
+const canvas = $('isoCanvas');
+const ctx = canvas.getContext('2d');
+const stepSlider = $('stepSlider');
+
+// 初始化预设下拉
+PRESETS.forEach((p, idx) => {
+  const opt = document.createElement('option');
+  opt.value = idx;
+  opt.textContent = p.name;
+  presetSel.appendChild(opt);
+});
+
+function rebuild(keepEnd = false) {
+  stopAuto();
+  steps = buildSteps(grid, $('chkSkipIdle').checked, curDesc);
+  // 校验一下与纯算法结果一致
+  const expected = solveTrapRainWater(grid);
+  const lastTotal = steps[steps.length - 1].total;
+  if (expected !== lastTotal) {
+    console.error('Mismatch!', expected, lastTotal);
+  }
+  curIdx = keepEnd ? steps.length - 1 : 0;
+  stepSlider.max = Math.max(0, steps.length - 1);
+  stepSlider.value = curIdx;
+  resetAnimWaterToCurrent();
+  build2DGridDOM();
+  renderUI();
+}
+
+function resetAnimWaterToCurrent() {
+  const n = grid.length, m = grid[0].length;
+  const st = steps[curIdx];
+  animWater = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: m }, (_, j) => st.waterLine[i][j])
+  );
+}
+
+function build2DGridDOM() {
+  const n = grid.length, m = grid[0].length;
+  const cellSize = m >= 7 ? 48 : (m >= 6 ? 54 : 58);
+  grid2d.style.gridTemplateColumns = `repeat(${m}, ${cellSize}px)`;
+  grid2d.innerHTML = '';
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      const el = document.createElement('div');
+      el.className = 'gcell';
+      el.style.width = cellSize + 'px';
+      el.style.height = cellSize + 'px';
+      el.dataset.r = i;
+      el.dataset.c = j;
+      el.innerHTML = `<span class="coord">${i},${j}</span><span class="plus"></span><span class="hv"></span><span class="wv"></span>`;
+      el.addEventListener('mouseenter', () => { hoverCell = { r: i, c: j }; syncHover2D(); });
+      el.addEventListener('mouseleave', () => { hoverCell = null; syncHover2D(); });
+      el.addEventListener('click', () => {
+        if (!editMode) return;
+        grid[i][j] = Math.min(9, grid[i][j] + 1);
+        curDesc = '自定义地形：观察你刚刚调整的柱子如何改变全局短板与水位！';
+        rebuild(false);
+      });
+      el.addEventListener('contextmenu', (e) => {
+        if (!editMode) return;
+        e.preventDefault();
+        grid[i][j] = Math.max(0, grid[i][j] - 1);
+        curDesc = '自定义地形：观察你刚刚调整的柱子如何改变全局短板与水位！';
+        rebuild(false);
+      });
+      grid2d.appendChild(el);
+    }
+  }
+}
+
+function syncHover2D() {
+  const cells = grid2d.children;
+  for (let k = 0; k < cells.length; k++) {
+    const el = cells[k];
+    const match = hoverCell && +el.dataset.r === hoverCell.r && +el.dataset.c === hoverCell.c;
+    el.classList.toggle('st-hover', !!match);
+  }
+}
+
+function renderUI() {
+  const st = steps[curIdx];
+  const n = grid.length, m = grid[0].length;
+
+  $('stepBadge').textContent = `STEP ${curIdx} / ${steps.length - 1}`;
+  $('stepPhase').textContent = st.phase;
+  $('stepTitle').textContent = st.title;
+  $('stepText').innerHTML = st.text;
+  $('mMinW').textContent = st.minW === null ? '-' : st.minW;
+  $('mDelta').textContent = st.delta > 0 ? `+${st.delta}` : '+0';
+  $('mTotal').textContent = st.total;
+
+  stepSlider.value = curIdx;
+  $('sliderLabel').textContent = `${curIdx} / ${steps.length - 1}`;
+
+  $('btnPrev').disabled = curIdx <= 0;
+  $('btnReset').disabled = curIdx <= 0;
+  $('btnNext').disabled = curIdx >= steps.length - 1;
+  $('btnEnd').disabled = curIdx >= steps.length - 1;
+
+  // 更新 2D 网格
+  let idx = 0;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      const el = grid2d.children[idx++];
+      const h = grid[i][j];
+      const w = st.waterLine[i][j];
+      const water = Math.max(0, w - h);
+      const s = st.status[i][j];
+
+      el.className = 'gcell';
+      const isPopped = st.popped && st.popped.r === i && st.popped.c === j;
+      const isNb = st.neighbor && st.neighbor.r === i && st.neighbor.c === j;
+
+      if (isNb) el.classList.add('st-nb');
+      else if (isPopped) el.classList.add('st-popped');
+      else if (s === 'wall') el.classList.add('st-wall');
+      else if (s === 'done') {
+        el.classList.add('st-done');
+        if (water > 0) el.classList.add('has-water');
+      }
+      if (hoverCell && hoverCell.r === i && hoverCell.c === j) el.classList.add('st-hover');
+
+      el.querySelector('.hv').textContent = h;
+      el.querySelector('.plus').textContent = water > 0 ? `+${water}` : '';
+      el.querySelector('.wv').textContent = (s === 'unvisited' && !isPopped) ? '未访问' : `w=${w}`;
+    }
+  }
+
+  // 更新小根堆视图
+  $('heapCount').textContent = `${st.heap.length} 个围墙节点`;
+  if (st.heap.length === 0) {
+    heapList.innerHTML = `<div class="heap-empty">${curIdx === 0 ? '尚未初始化（点击「下一步」把最外一圈加入小根堆）' : '小根堆已空，全部围墙收缩完成！'}</div>`;
+  } else {
+    heapList.innerHTML = st.heap.map((item, k) => {
+      const key = `${item.r},${item.c}`;
+      const isJust = st.justAddedKey === key;
+      const isMin = k === 0;
+      const cls = isJust ? 'hchip just-in' : (isMin ? 'hchip min' : 'hchip');
+      const tag = isJust ? '<span class="hc-tag">新墙</span>' : (isMin ? '<span class="hc-tag">堆顶MIN</span>' : '');
+      return `<div class="${cls}" data-r="${item.r}" data-c="${item.c}">
+        ${tag}
+        <span class="hc-pos">(${item.r},${item.c})</span>
+        <span class="hc-w">w=${item.w}</span>
+      </div>`;
+    }).join('');
+    heapList.querySelectorAll('.hchip').forEach(ch => {
+      ch.addEventListener('mouseenter', () => { hoverCell = { r: +ch.dataset.r, c: +ch.dataset.c }; syncHover2D(); });
+      ch.addEventListener('mouseleave', () => { hoverCell = null; syncHover2D(); });
+    });
+  }
+}
+
+// ===================== 5. 3D 等距 Canvas 渲染器 =====================
+function resizeCanvas() {
+  const box = $('canvasBox');
+  const dpr = window.devicePixelRatio || 1;
+  const w = box.clientWidth, h = box.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+    canvas.width = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+  }
+}
+
+function drawScene(ts) {
+  resizeCanvas();
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.width / dpr;
+  const H = canvas.height / dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  // 平滑相机与水位插值
+  camYaw += (targetYaw - camYaw) * 0.14;
+  animPulse = (ts || 0) * 0.004;
+
+  const st = steps[curIdx];
+  const n = grid.length, m = grid[0].length;
+  let maxH = 1;
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      const tw = st.waterLine[i][j];
+      animWater[i][j] += (tw - animWater[i][j]) * 0.16;
+      if (Math.abs(tw - animWater[i][j]) < 0.005) animWater[i][j] = tw;
+      if (grid[i][j] > maxH) maxH = grid[i][j];
+      if (tw > maxH) maxH = tw;
+    }
+  }
+
+  const cosY = Math.cos(camYaw), sinY = Math.sin(camYaw);
+  const sinP = Math.sin(camPitch), cosP = Math.cos(camPitch);
+
+  const span = Math.hypot(n, m);
+  const unitXY = Math.min((W * 0.72) / span, (H * 0.56) / (span * sinP + 0.1));
+  const unitZ = Math.min(unitXY * 0.58, (H * 0.44) / Math.max(4, maxH + 1));
+  const originX = W * 0.5;
+  const originY = H * 0.62 + maxH * unitZ * 0.16;
+
+  const proj = (wx, wy, wz) => {
+    const rx = wx * cosY - wy * sinY;
+    const ry = wx * sinY + wy * cosY;
+    return {
+      x: originX + rx * unitXY,
+      y: originY + ry * unitXY * sinP - wz * unitZ * cosP,
+      depth: ry
+    };
+  };
+
+  // 画底座平台阴影
+  const halfX = m / 2 + 0.25, halfY = n / 2 + 0.25;
+  const basePts = [
+    proj(-halfX, -halfY, -0.15),
+    proj( halfX, -halfY, -0.15),
+    proj( halfX,  halfY, -0.15),
+    proj(-halfX,  halfY, -0.15)
+  ];
+  ctx.beginPath();
+  ctx.moveTo(basePts[0].x, basePts[0].y);
+  for (let k = 1; k < 4; k++) ctx.lineTo(basePts[k].x, basePts[k].y);
+  ctx.closePath();
+  ctx.fillStyle = 'rgba(7, 13, 25, .72)';
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(56, 189, 248, .18)';
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // 按深度从小到大排序（画家算法：从后往前画）
+  const order = [];
+  for (let i = 0; i < n; i++) {
+    for (let j = 0; j < m; j++) {
+      const wx = j - (m - 1) / 2;
+      const wy = i - (n - 1) / 2;
+      const depth = wx * sinY + wy * cosY;
+      order.push({ r: i, c: j, wx, wy, depth });
+    }
+  }
+  order.sort((a, b) => a.depth - b.depth);
+
+  // 判断哪些侧面朝向摄像机
+  const visNorth = -cosY > 0.001;
+  const visEast  =  sinY > 0.001;
+  const visSouth =  cosY > 0.001;
+  const visWest  = -sinY > 0.001;
+
+  const drawPoly = (pts, fill, stroke, lw = 1) => {
+    ctx.beginPath();
+    ctx.moveTo(pts[0].x, pts[0].y);
+    for (let k = 1; k < pts.length; k++) ctx.lineTo(pts[k].x, pts[k].y);
+    ctx.closePath();
+    if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+    if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+  };
+
+  const drawPrism = (wx, wy, z0, z1, s, colors, topStroke, topLw = 1) => {
+    const b0 = proj(wx - s, wy - s, z0);
+    const b1 = proj(wx + s, wy - s, z0);
+    const b2 = proj(wx + s, wy + s, z0);
+    const b3 = proj(wx - s, wy + s, z0);
+    const t0 = proj(wx - s, wy - s, z1);
+    const t1 = proj(wx + s, wy - s, z1);
+    const t2 = proj(wx + s, wy + s, z1);
+    const t3 = proj(wx - s, wy + s, z1);
+
+    if (z1 > z0 + 0.001) {
+      if (visNorth) drawPoly([b0, b1, t1, t0], colors.sideA, colors.edge, 0.8);
+      if (visSouth) drawPoly([b2, b3, t3, t2], colors.sideA, colors.edge, 0.8);
+      if (visEast)  drawPoly([b1, b2, t2, t1], colors.sideB, colors.edge, 0.8);
+      if (visWest)  drawPoly([b3, b0, t0, t3], colors.sideB, colors.edge, 0.8);
+    }
+    drawPoly([t0, t1, t2, t3], colors.top, topStroke || colors.edge, topLw);
+    return { center: proj(wx, wy, z1), topPts: [t0, t1, t2, t3] };
+  };
+
+  // 当前全局最矮短板参考水平线（画在背面外框）
+  const showRefPlane = $('chkWaterPlane').checked && typeof st.minW === 'number' && st.minW > 0;
+  if (showRefPlane) {
+    const wRef = st.minW;
+    const rp = [
+      proj(-halfX + 0.1, -halfY + 0.1, wRef),
+      proj( halfX - 0.1, -halfY + 0.1, wRef),
+      proj( halfX - 0.1,  halfY - 0.1, wRef),
+      proj(-halfX + 0.1,  halfY - 0.1, wRef)
+    ];
+    ctx.save();
+    ctx.setLineDash([6, 5]);
+    drawPoly(rp, 'rgba(251, 191, 36, .045)', 'rgba(251, 191, 36, .42)', 1.2);
+    ctx.restore();
+  }
+
+  const sBlock = 0.455;
+  const sWater = 0.435;
+  const badges = [];
+
+  for (const cell of order) {
+    const { r, c, wx, wy } = cell;
+    const h = grid[r][c];
+    const wAnim = animWater[r][c];
+    const s = st.status[r][c];
+    const isPopped = st.popped && st.popped.r === r && st.popped.c === c;
+    const isNb = st.neighbor && st.neighbor.r === r && st.neighbor.c === c;
+    const isHover = hoverCell && hoverCell.r === r && hoverCell.c === c;
+
+    // 根据柱子角色配色
+    let colors;
+    let topStroke = null;
+    let topLw = 1;
+    if (isPopped) {
+      colors = { top: '#f59e0b', sideA: '#c2410c', sideB: '#9a3412', edge: '#fde68a' };
+      topStroke = '#fef08a'; topLw = 2.2;
+    } else if (isNb) {
+      colors = { top: '#22d3ee', sideA: '#0e7490', sideB: '#155e75', edge: '#a5f3fc' };
+      topStroke = '#ecfeff'; topLw = 2.2;
+    } else if (s === 'wall') {
+      colors = { top: '#eab308', sideA: '#92400e', sideB: '#713f12', edge: 'rgba(253,224,71,.55)' };
+      topStroke = '#fde047'; topLw = 1.5;
+    } else if (s === 'done') {
+      colors = { top: '#475569', sideA: '#334155', sideB: '#1e293b', edge: 'rgba(148,163,184,.28)' };
+    } else {
+      // 未访问普通石柱
+      colors = { top: '#64748b', sideA: '#475569', sideB: '#334155', edge: 'rgba(148,163,184,.3)' };
+    }
+    if (isHover) {
+      topStroke = '#ffffff'; topLw = 2.6;
+    }
+
+    const blockTop = Math.max(0.08, h);
+    const resBlock = drawPrism(wx, wy, 0, blockTop, sBlock, colors, topStroke, topLw);
+
+    // 若有雨水，在柱子上方绘制半透明发光水体
+    let labelPt = resBlock.center;
+    if (wAnim > h + 0.02) {
+      const shimmer = 0.04 * Math.sin(animPulse * 1.4 + r * 0.9 + c * 1.1);
+      const waterCols = isNb
+        ? {
+            top: `rgba(56, 226, 248, ${0.72 + shimmer})`,
+            sideA: 'rgba(14, 165, 233, .62)',
+            sideB: 'rgba(2, 132, 199, .70)',
+            edge: 'rgba(186, 230, 253, .85)'
+          }
+        : {
+            top: `rgba(56, 189, 248, ${0.64 + shimmer})`,
+            sideA: 'rgba(14, 165, 233, .48)',
+            sideB: 'rgba(3, 105, 161, .56)',
+            edge: 'rgba(125, 211, 252, .72)'
+          };
+      const wTopStroke = isHover ? '#ffffff' : (s === 'wall' ? '#fde047' : 'rgba(186,230,253,.9)');
+      const wTopLw = (isHover || s === 'wall' || isPopped || isNb) ? 2.0 : 1.1;
+      const resWater = drawPrism(wx, wy, h, wAnim, sWater, waterCols, wTopStroke, wTopLw);
+      labelPt = resWater.center;
+    }
+
+    // 标柱高或关键标注
+    const waterDiff = Math.max(0, st.waterLine[r][c] - h);
+    if (isPopped || isNb || isHover || waterDiff > 0) {
+      badges.push({
+        pt: labelPt,
+        r, c, h,
+        w: st.waterLine[r][c],
+        waterDiff,
+        isPopped, isNb, isHover
+      });
+    } else if (unitXY >= 34) {
+      ctx.fillStyle = s === 'wall' ? '#1c1917' : 'rgba(241,245,249,.82)';
+      ctx.font = `700 ${Math.max(10, Math.min(12, unitXY * 0.24))}px Consolas, monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(String(h), labelPt.x, labelPt.y);
+    }
+  }
+
+  // 如果存在 popped -> neighbor，画一条醒目空中指引弧线
+  if (st.popped && st.neighbor) {
+    const pA = proj(
+      st.popped.c - (m - 1) / 2,
+      st.popped.r - (n - 1) / 2,
+      Math.max(0.2, animWater[st.popped.r][st.popped.c]) + 0.35
+    );
+    const pB = proj(
+      st.neighbor.c - (m - 1) / 2,
+      st.neighbor.r - (n - 1) / 2,
+      Math.max(0.2, animWater[st.neighbor.r][st.neighbor.c]) + 0.35
+    );
+    const mx = (pA.x + pB.x) / 2;
+    const my = Math.min(pA.y, pB.y) - 24;
+    ctx.save();
+    ctx.beginPath();
+    ctx.moveTo(pA.x, pA.y);
+    ctx.quadraticCurveTo(mx, my, pB.x, pB.y);
+    ctx.strokeStyle = '#fde047';
+    ctx.lineWidth = 2.6;
+    ctx.stroke();
+    // 箭头终点光点
+    ctx.beginPath();
+    ctx.arc(pB.x, pB.y, 4.5, 0, Math.PI * 2);
+    ctx.fillStyle = '#22d3ee';
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // 最上层绘制悬浮标签，避免被柱子遮挡
+  for (const b of badges) {
+    let text = '';
+    let bg = 'rgba(15, 23, 42, .86)';
+    let fg = '#7dd3fc';
+    let border = 'rgba(56, 189, 248, .6)';
+
+    if (b.isPopped) {
+      text = `短板 w=${b.w}`;
+      bg = 'rgba(180, 83, 9, .95)';
+      fg = '#fef9c3';
+      border = '#fde047';
+    } else if (b.isNb) {
+      text = b.waterDiff > 0 ? `+${b.waterDiff} (w=${b.w})` : `新墙 w=${b.w}`;
+      bg = 'rgba(8, 145, 178, .95)';
+      fg = '#ecfeff';
+      border = '#67e8f9';
+    } else if (b.isHover) {
+      text = `(${b.r},${b.c}) h=${b.h}${b.waterDiff > 0 ? ` +${b.waterDiff}` : ''}`;
+      bg = 'rgba(15, 23, 42, .95)';
+      fg = '#ffffff';
+      border = '#ffffff';
+    } else if (b.waterDiff > 0) {
+      text = `+${b.waterDiff}`;
+      bg = 'rgba(12, 74, 110, .86)';
+      fg = '#bae6fd';
+      border = 'rgba(56, 189, 248, .75)';
+    }
+
+    ctx.font = '700 11px Consolas, "Microsoft YaHei", monospace';
+    const tw = ctx.measureText(text).width;
+    const bw = tw + 10, bh = 18;
+    const bx = b.pt.x - bw / 2;
+    const by = b.pt.y - bh / 2 - (b.isPopped || b.isNb ? 14 : 0);
+
+    ctx.beginPath();
+    if (typeof ctx.roundRect === 'function') {
+      ctx.roundRect(bx, by, bw, bh, 5);
+    } else {
+      const rr = 5;
+      ctx.moveTo(bx + rr, by);
+      ctx.lineTo(bx + bw - rr, by);
+      ctx.quadraticCurveTo(bx + bw, by, bx + bw, by + rr);
+      ctx.lineTo(bx + bw, by + bh - rr);
+      ctx.quadraticCurveTo(bx + bw, by + bh, bx + bw - rr, by + bh);
+      ctx.lineTo(bx + rr, by + bh);
+      ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - rr);
+      ctx.lineTo(bx, by + rr);
+      ctx.quadraticCurveTo(bx, by, bx + rr, by);
+      ctx.closePath();
+    }
+    ctx.fillStyle = bg;
+    ctx.fill();
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+
+    ctx.fillStyle = fg;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, b.pt.x, by + bh / 2 + 0.5);
+  }
+
+  // 左上角当前预设简注
+  if (showRefPlane) {
+    ctx.fillStyle = 'rgba(251, 191, 36, .85)';
+    ctx.font = '600 11.5px "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`当前全局最矮围墙水位线：w = ${st.minW}`, 12, 10);
+  }
+
+  requestAnimationFrame(drawScene);
+}
+
+// ===================== 6. 交互绑定 =====================
+function go(idx) {
+  curIdx = Math.max(0, Math.min(steps.length - 1, idx));
+  renderUI();
+}
+
+function stopAuto() {
+  if (autoTimer) {
+    clearInterval(autoTimer);
+    autoTimer = null;
+    $('btnAuto').textContent = '▶ 自动播放';
+    $('btnAuto').classList.remove('playing');
+  }
+}
+
+function toggleAuto() {
+  if (autoTimer) {
+    stopAuto();
+    return;
+  }
+  if (curIdx >= steps.length - 1) go(0);
+  $('btnAuto').textContent = '⏸ 暂停';
+  $('btnAuto').classList.add('playing');
+  const tick = () => {
+    if (curIdx >= steps.length - 1) {
+      stopAuto();
+      return;
+    }
+    go(curIdx + 1);
+  };
+  autoTimer = setInterval(tick, Number($('speedRange').value));
+}
+
+presetSel.addEventListener('change', () => {
+  const p = PRESETS[Number(presetSel.value)];
+  grid = p.grid.map(r => r.slice());
+  curDesc = p.desc;
+  rebuild(false);
+});
+
+$('chkSkipIdle').addEventListener('change', () => rebuild(false));
+
+$('btnReset').addEventListener('click', () => { stopAuto(); go(0); });
+$('btnPrev').addEventListener('click', () => { stopAuto(); go(curIdx - 1); });
+$('btnNext').addEventListener('click', () => { stopAuto(); go(curIdx + 1); });
+$('btnEnd').addEventListener('click', () => { stopAuto(); go(steps.length - 1); });
+$('btnAuto').addEventListener('click', toggleAuto);
+
+$('speedRange').addEventListener('input', () => {
+  if (autoTimer) {
+    stopAuto();
+    toggleAuto();
+  }
+});
+
+stepSlider.addEventListener('input', () => {
+  stopAuto();
+  go(Number(stepSlider.value));
+});
+
+$('btnEdit').addEventListener('click', () => {
+  editMode = !editMode;
+  $('btnEdit').classList.toggle('edit-on', editMode);
+  $('btnEdit').textContent = editMode ? '✅ 完成编辑' : '✏️ 编辑地形';
+  $('editTip').classList.toggle('on', editMode);
+  $('gridHint').textContent = editMode ? '左键 +1 / 右键 -1 修改柱高' : '悬停高亮对应 3D 柱子';
+});
+
+$('btnRand').addEventListener('click', () => {
+  const n = 5, m = 5;
+  const g = Array.from({ length: n }, (_, i) =>
+    Array.from({ length: m }, (_, j) => {
+      const border = i === 0 || i === n - 1 || j === 0 || j === m - 1;
+      if (border) return 4 + Math.floor(Math.random() * 4); // 4~7
+      return Math.floor(Math.random() * 5); // 0~4
+    })
+  );
+  // 故意随机在某条边开一个稍低缺口，增加观察乐趣
+  const side = Math.floor(Math.random() * 4);
+  if (side === 0) g[0][1 + Math.floor(Math.random() * (m - 2))] = 2 + Math.floor(Math.random() * 2);
+  else if (side === 1) g[n - 1][1 + Math.floor(Math.random() * (m - 2))] = 2 + Math.floor(Math.random() * 2);
+  else if (side === 2) g[1 + Math.floor(Math.random() * (n - 2))][0] = 2 + Math.floor(Math.random() * 2);
+  else g[1 + Math.floor(Math.random() * (n - 2))][m - 1] = 2 + Math.floor(Math.random() * 2);
+  grid = g;
+  curDesc = '随机生成的带缺口碗状地形：先找找外圈最矮缺口在哪，再一步步验证你的预测！';
+  rebuild(false);
+});
+
+// 3D 旋转拖拽
+let dragging = false, lastX = 0;
+$('canvasBox').addEventListener('mousedown', (e) => {
+  if (e.target.closest('.cam-bar')) return;
+  dragging = true;
+  lastX = e.clientX;
+});
+window.addEventListener('mousemove', (e) => {
+  if (!dragging) return;
+  const dx = e.clientX - lastX;
+  lastX = e.clientX;
+  targetYaw += dx * 0.01;
+});
+window.addEventListener('mouseup', () => { dragging = false; });
+
+$('btnRotL').addEventListener('click', () => { targetYaw -= Math.PI / 4; });
+$('btnRotR').addEventListener('click', () => { targetYaw += Math.PI / 4; });
+$('btnCamReset').addEventListener('click', () => { targetYaw = 0.62; });
+
+// 键盘左右方向键单步、空格播放
+window.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
+  if (e.key === 'ArrowRight') { stopAuto(); go(curIdx + 1); }
+  else if (e.key === 'ArrowLeft') { stopAuto(); go(curIdx - 1); }
+  else if (e.key === ' ') { e.preventDefault(); toggleAuto(); }
+});
+
+// 启动
+rebuild(false);
+requestAnimationFrame(drawScene);
+</script>
+</body>
+</html>
